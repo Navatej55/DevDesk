@@ -137,8 +137,13 @@ export default function SettingsPage() {
   });
 
   const deleteOrgMutation = useMutation({
-    mutationFn: () => api.deleteOrganization(token!, activeOrg!.id),
-    onSuccess: async () => {
+    mutationFn: async () => {
+      const deletedOrgId = activeOrg!.id;
+      await api.deleteOrganization(token!, deletedOrgId);
+      return deletedOrgId;
+    },
+    onSuccess: async (deletedOrgId) => {
+      queryClient.removeQueries({ queryKey: ["orgs", deletedOrgId] });
       await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       setDeleteOrgOpen(false);
       toast.success("Workspace deleted");

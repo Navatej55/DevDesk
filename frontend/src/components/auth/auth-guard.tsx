@@ -33,6 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     queryKey: ["auth", "me", token],
     queryFn: () => api.me(token!),
     enabled: hasHydrated && Boolean(token),
+    staleTime: 30_000,
     retry: false,
   });
 

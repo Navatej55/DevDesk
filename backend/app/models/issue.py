@@ -2,7 +2,14 @@ import enum
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -10,6 +17,7 @@ from app.db.base import Base, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
     from app.models.project import Project
+    from app.models.user import User
 
 
 class IssueType(str, enum.Enum):
@@ -43,11 +51,20 @@ class Issue(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "issues"
     __table_args__ = (
         UniqueConstraint("project_id", "issue_number", name="uq_issue_project_number"),
+        CheckConstraint("type IN ('task', 'bug')", name="ck_issues_type"),
+        CheckConstraint(
+            "status IN ('todo', 'in_progress', 'in_review', 'done')",
+            name="ck_issues_status",
+        ),
+        CheckConstraint(
+            "priority IN ('low', 'medium', 'high', 'urgent')",
+            name="ck_issues_priority",
+        ),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("projects.id", ondelete="CASCADE"),
+        ForeignKey("projects.id", ondelete="RESTRICT"),
         index=True,
         nullable=False,
     )
@@ -64,14 +81,15 @@ class Issue(UUIDMixin, TimestampMixin, Base):
         String(32), default=IssueType.TASK.value, nullable=False
     )
     status: Mapped[str] = mapped_column(
-        String(32), default=IssueStatus.TODO.value, nullable=False
+        String(32), default=IssueStatus.TODO.value, index=True, nullable=False
     )
     priority: Mapped[str] = mapped_column(
-        String(32), default=IssuePriority.MEDIUM.value, nullable=False
+        String(32), default=IssuePriority.MEDIUM.value, index=True, nullable=False
     )
     reporter_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
+        index=True,
         nullable=True,
     )
     assignee_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -82,6 +100,12 @@ class Issue(UUIDMixin, TimestampMixin, Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="issues")
+    reporter: Mapped["User | None"] = relationship(
+        "User", foreign_keys=[reporter_id]
+    )
+    assignee: Mapped["User | None"] = relationship(
+        "User", foreign_keys=[assignee_id]
+    )
     comments: Mapped[list["Comment"]] = relationship(
         back_populates="issue",
         cascade="all, delete-orphan",
@@ -113,3 +137,6 @@ class Comment(UUIDMixin, TimestampMixin, Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
 
     issue: Mapped["Issue"] = relationship(back_populates="comments")
+    author: Mapped["User | None"] = relationship(
+        "User", foreign_keys=[author_id]
+    )

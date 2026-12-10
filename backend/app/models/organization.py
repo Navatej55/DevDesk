@@ -38,7 +38,7 @@ class Organization(UUIDMixin, TimestampMixin, Base):
     )
     projects: Mapped[list["Project"]] = relationship(
         back_populates="organization",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
 
 

@@ -1,7 +1,7 @@
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -18,6 +18,10 @@ class Project(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "projects"
     __table_args__ = (
         UniqueConstraint("organization_id", "key", name="uq_project_org_key"),
+        CheckConstraint(
+            "key ~ '^[A-Z][A-Z0-9]{1,15}$'",
+            name="ck_projects_key_format",
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -33,5 +37,5 @@ class Project(UUIDMixin, TimestampMixin, Base):
     organization: Mapped["Organization"] = relationship(back_populates="projects")
     issues: Mapped[list["Issue"]] = relationship(
         back_populates="project",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )

@@ -20,6 +20,7 @@ export function SystemStatus() {
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["system", "health"],
     queryFn: api.health,
+    staleTime: 30_000,
   });
 
   const apiHealthy = Boolean(data) && !isError;

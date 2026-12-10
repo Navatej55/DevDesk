@@ -1,9 +1,17 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.organization import Membership, MembershipRole, Organization
+from app.models.document import Document, DocumentChunk
+from app.models.issue import Comment, Issue
+from app.models.organization import (
+    Membership,
+    MembershipRole,
+    Organization,
+    OrganizationInvitation,
+)
+from app.models.project import Project
 from app.models.user import User
 
 
@@ -110,8 +118,25 @@ class OrganizationRepository:
         return org
 
     async def delete(self, org: Organization) -> None:
-        """Delete an organization and cascade its tenant records."""
-        await self.db.delete(org)
+        """Delete an organization and all tenant records in dependency order."""
+        org_id = org.id
+        # Clean up leaf -> parent order so RESTRICT FKs (e.g., issues.project_id) never conflict.
+        await self.db.execute(delete(Comment).where(Comment.organization_id == org_id))
+        await self.db.execute(delete(Issue).where(Issue.organization_id == org_id))
+        await self.db.execute(
+            delete(DocumentChunk).where(DocumentChunk.organization_id == org_id)
+        )
+        await self.db.execute(delete(Document).where(Document.organization_id == org_id))
+        await self.db.execute(delete(Project).where(Project.organization_id == org_id))
+        await self.db.execute(
+            delete(OrganizationInvitation).where(
+                OrganizationInvitation.organization_id == org_id
+            )
+        )
+        await self.db.execute(
+            delete(Membership).where(Membership.organization_id == org_id)
+        )
+        await self.db.execute(delete(Organization).where(Organization.id == org_id))
         await self.db.flush()
 
     async def delete_membership(self, membership: Membership) -> None:

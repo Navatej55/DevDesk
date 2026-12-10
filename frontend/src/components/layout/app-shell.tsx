@@ -37,9 +37,9 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Projects", icon: FolderKanban, phaseBadge: "P3" },
-  { label: "My Issues", icon: CheckCircle2, phaseBadge: "P3" },
-  { label: "All Issues", icon: CircleDot, phaseBadge: "P3" },
+  { label: "Projects", href: "/projects", icon: FolderKanban },
+  { label: "My Issues", href: "/issues/my", icon: CheckCircle2 },
+  { label: "All Issues", href: "/issues", icon: CircleDot },
   { label: "Knowledge Base", icon: BookOpen, phaseBadge: "P4" },
   { label: "AI Assistant", icon: Bot, phaseBadge: "P4" },
   { label: "Reports & Analytics", icon: BarChart3, phaseBadge: "P5" },
@@ -84,7 +84,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <span className="text-sm font-semibold tracking-tight">DevDesk</span>
           <Badge variant="outline" className="ml-auto text-[10px] font-normal">
-            v0.2
+            v0.3
           </Badge>
         </div>
 
@@ -112,7 +112,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               );
             }
 
-            const isActive = pathname === item.href;
+            const isActive =
+              item.href === "/" || item.href === "/issues"
+                ? pathname === item.href
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.label}

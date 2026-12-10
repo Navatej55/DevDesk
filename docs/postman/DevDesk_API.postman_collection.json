@@ -49,6 +49,21 @@
       "key": "invite_token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "project_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "issue_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "comment_id",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -533,6 +548,527 @@
               "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations/{{invitation_id}}",
               "host": ["{{base_url}}{{api_prefix}}"],
               "path": ["orgs", "{{org_id}}", "invitations", "{{invitation_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "List Projects",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Response is an array of projects', function () {",
+                  "    pm.expect(data).to.be.an('array');",
+                  "    if (data.length > 0) {",
+                  "        pm.expect(data[0]).to.have.property('id');",
+                  "        pm.expect(data[0]).to.have.property('key');",
+                  "        pm.expect(data[0]).to.have.property('issue_count');",
+                  "        pm.expect(data[0]).to.have.property('open_issue_count');",
+                  "        if (!pm.collectionVariables.get('project_id')) {",
+                  "            pm.collectionVariables.set('project_id', data[0].id);",
+                  "        }",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects"]
+            }
+          }
+        },
+        {
+          "name": "Create Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('id');",
+                  "    pm.expect(data.key).to.eql('DEV');",
+                  "    pm.collectionVariables.set('project_id', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DevDesk Core\",\n  \"key\": \"DEV\",\n  \"description\": \"Core platform tracking and architecture project.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects"]
+            }
+          }
+        },
+        {
+          "name": "Get Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Project contains expected fields', function () {",
+                  "    pm.expect(data).to.have.property('id', pm.collectionVariables.get('project_id'));",
+                  "    pm.expect(data).to.have.property('name');",
+                  "    pm.expect(data).to.have.property('key');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects/{{project_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects", "{{project_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Project name and description updated', function () {",
+                  "    pm.expect(data).to.have.property('name', 'DevDesk Core Platform');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"DevDesk Core Platform\",\n  \"description\": \"Updated description for core engineering workflows.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects/{{project_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects", "{{project_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204 (empty) or 409 (has issues)', function () {",
+                  "    pm.expect([204, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set('project_id', '');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects/{{project_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects", "{{project_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Issues",
+      "item": [
+        {
+          "name": "Create Issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('id');",
+                  "    pm.expect(data).to.have.property('issue_key');",
+                  "    pm.expect(data).to.have.property('issue_number');",
+                  "    pm.collectionVariables.set('issue_id', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Implement OAuth callback validation\",\n  \"description\": \"Verify state parameter and token exchange errors cleanly.\",\n  \"type\": \"task\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"assignee_id\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects/{{project_id}}/issues",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "projects", "{{project_id}}", "issues"]
+            }
+          }
+        },
+        {
+          "name": "List Issues",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Paginated issue response shape', function () {",
+                  "    pm.expect(data).to.have.property('items').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('total').that.is.a('number');",
+                  "    pm.expect(data).to.have.property('limit');",
+                  "    pm.expect(data).to.have.property('offset');",
+                  "    if (data.items.length > 0 && !pm.collectionVariables.get('issue_id')) {",
+                  "        pm.collectionVariables.set('issue_id', data.items[0].id);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues?limit=20&offset=0&sort_by=created_at&sort_order=desc",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues"],
+              "query": [
+                { "key": "project_id", "value": "{{project_id}}", "disabled": true },
+                { "key": "status", "value": "todo", "disabled": true },
+                { "key": "priority", "value": "high", "disabled": true },
+                { "key": "type", "value": "task", "disabled": true },
+                { "key": "assignee_id", "value": "me", "disabled": true },
+                { "key": "q", "value": "OAuth", "disabled": true },
+                { "key": "limit", "value": "20" },
+                { "key": "offset", "value": "0" },
+                { "key": "sort_by", "value": "created_at" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Issue Statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Stats include total, open, and assigned_to_me_open', function () {",
+                  "    pm.expect(data).to.have.property('total_issues').that.is.a('number');",
+                  "    pm.expect(data).to.have.property('open_issues').that.is.a('number');",
+                  "    pm.expect(data).to.have.property('assigned_to_me_open').that.is.a('number');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/stats",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "stats"]
+            }
+          }
+        },
+        {
+          "name": "Get Issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Issue response matches requested ID', function () {",
+                  "    pm.expect(data).to.have.property('id', pm.collectionVariables.get('issue_id'));",
+                  "    pm.expect(data).to.have.property('issue_key');",
+                  "    pm.expect(data).to.have.property('reporter');",
+                  "    pm.expect(data).to.have.property('comment_count');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/{{issue_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "{{issue_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Issue status and priority updated', function () {",
+                  "    pm.expect(data).to.have.property('status', 'in_progress');",
+                  "    pm.expect(data).to.have.property('priority', 'urgent');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"priority\": \"urgent\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/{{issue_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "{{issue_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set('issue_id', '');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/{{issue_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "{{issue_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "Create Comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('id');",
+                  "    pm.expect(data).to.have.property('author');",
+                  "    pm.collectionVariables.set('comment_id', data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Investigated the callback flow; adding validation tests next.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/{{issue_id}}/comments",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "{{issue_id}}", "comments"]
+            }
+          }
+        },
+        {
+          "name": "List Comments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Paginated comments response shape', function () {",
+                  "    pm.expect(data).to.have.property('items').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('total').that.is.a('number');",
+                  "    if (data.items.length > 0 && !pm.collectionVariables.get('comment_id')) {",
+                  "        pm.collectionVariables.set('comment_id', data.items[0].id);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues/{{issue_id}}/comments?limit=50&offset=0",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues", "{{issue_id}}", "comments"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Comment body updated', function () {",
+                  "    pm.expect(data.body).to.include('Updated:');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Updated: Callback validation tests passed locally.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/comments/{{comment_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "comments", "{{comment_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Comment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set('comment_id', '');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/comments/{{comment_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "comments", "{{comment_id}}"]
             }
           }
         }
