@@ -1,0 +1,269 @@
+{
+  "dataset_name": "DevDesk Engineering Knowledge Base Retrieval Benchmark v1",
+  "evaluated_at": "2026-12-14T16:37:44.880702+00:00",
+  "embedding_provider": "gemini",
+  "embedding_model": "gemini-embedding-2",
+  "embedding_dimension": 1536,
+  "rrf_k": 60,
+  "document_count": 8,
+  "chunk_count": 24,
+  "question_count": 36,
+  "overall": {
+    "vector": {
+      "recall@1": 0.9722,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 0.9861
+    },
+    "fts": {
+      "recall@1": 0.75,
+      "recall@3": 0.9444,
+      "recall@5": 1.0,
+      "mrr@5": 0.8505
+    },
+    "hybrid": {
+      "recall@1": 0.9167,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "mrr@5": 0.9583
+    }
+  },
+  "by_category": {
+    "exact_lexical": {
+      "vector": {
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 1.0
+      },
+      "fts": {
+        "recall@1": 0.9333,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 0.9667
+      },
+      "hybrid": {
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 1.0
+      }
+    },
+    "mixed": {
+      "vector": {
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 1.0
+      },
+      "fts": {
+        "recall@1": 0.8571,
+        "recall@3": 0.8571,
+        "recall@5": 1.0,
+        "mrr@5": 0.8929
+      },
+      "hybrid": {
+        "recall@1": 1.0,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 1.0
+      }
+    },
+    "semantic": {
+      "vector": {
+        "recall@1": 0.9286,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 0.9643
+      },
+      "fts": {
+        "recall@1": 0.5,
+        "recall@3": 0.9286,
+        "recall@5": 1.0,
+        "mrr@5": 0.7048
+      },
+      "hybrid": {
+        "recall@1": 0.7857,
+        "recall@3": 1.0,
+        "recall@5": 1.0,
+        "mrr@5": 0.8929
+      }
+    }
+  },
+  "top1_misses_count": {
+    "vector": 1,
+    "fts": 9,
+    "hybrid": 3
+  },
+  "sample_misses": [
+    {
+      "question_id": "Q06",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "tenancy_rbac:0"
+      ],
+      "top_3": [
+        "auth_arch:0",
+        "s3_storage:1",
+        "s3_storage:2"
+      ]
+    },
+    {
+      "question_id": "Q06",
+      "category": "semantic",
+      "method": "hybrid",
+      "expected": [
+        "tenancy_rbac:0"
+      ],
+      "top_3": [
+        "auth_arch:0",
+        "tenancy_rbac:0",
+        "s3_storage:1"
+      ]
+    },
+    {
+      "question_id": "Q10",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "issue_engine:0"
+      ],
+      "top_3": [
+        "issue_engine:1",
+        "issue_engine:0",
+        "issue_engine:2"
+      ]
+    },
+    {
+      "question_id": "Q12",
+      "category": "exact_lexical",
+      "method": "fts",
+      "expected": [
+        "issue_engine:2"
+      ],
+      "top_3": [
+        "issue_engine:1",
+        "issue_engine:2",
+        "issue_engine:0"
+      ]
+    },
+    {
+      "question_id": "Q13",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "issue_engine:2"
+      ],
+      "top_3": [
+        "issue_engine:1",
+        "issue_engine:2",
+        "extraction_chunking:0"
+      ]
+    },
+    {
+      "question_id": "Q16",
+      "category": "semantic",
+      "method": "vector",
+      "expected": [
+        "s3_storage:1"
+      ],
+      "top_3": [
+        "s3_storage:0",
+        "s3_storage:1",
+        "auth_arch:0"
+      ]
+    },
+    {
+      "question_id": "Q16",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "s3_storage:1"
+      ],
+      "top_3": [
+        "s3_storage:0",
+        "s3_storage:1",
+        "s3_storage:2"
+      ]
+    },
+    {
+      "question_id": "Q16",
+      "category": "semantic",
+      "method": "hybrid",
+      "expected": [
+        "s3_storage:1"
+      ],
+      "top_3": [
+        "s3_storage:0",
+        "s3_storage:1",
+        "auth_arch:0"
+      ]
+    },
+    {
+      "question_id": "Q18",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "s3_storage:1"
+      ],
+      "top_3": [
+        "s3_storage:2",
+        "s3_storage:0",
+        "s3_storage:1"
+      ]
+    },
+    {
+      "question_id": "Q20",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "celery_pipeline:1"
+      ],
+      "top_3": [
+        "celery_pipeline:0",
+        "celery_pipeline:1",
+        "issue_engine:1"
+      ]
+    },
+    {
+      "question_id": "Q22",
+      "category": "mixed",
+      "method": "fts",
+      "expected": [
+        "celery_pipeline:1"
+      ],
+      "top_3": [
+        "celery_pipeline:0",
+        "s3_storage:0",
+        "embeddings_pgvector:0"
+      ]
+    },
+    {
+      "question_id": "Q34",
+      "category": "semantic",
+      "method": "fts",
+      "expected": [
+        "hybrid_rag_policy:1"
+      ],
+      "top_3": [
+        "extraction_chunking:0",
+        "extraction_chunking:2",
+        "hybrid_rag_policy:1"
+      ]
+    },
+    {
+      "question_id": "Q34",
+      "category": "semantic",
+      "method": "hybrid",
+      "expected": [
+        "hybrid_rag_policy:1"
+      ],
+      "top_3": [
+        "extraction_chunking:0",
+        "hybrid_rag_policy:1",
+        "extraction_chunking:2"
+      ]
+    }
+  ]
+}

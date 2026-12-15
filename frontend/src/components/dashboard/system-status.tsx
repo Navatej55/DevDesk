@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Database, RefreshCw } from "lucide-react";
+import { Activity, Database, RefreshCw, Server } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export function SystemStatus() {
 
   const apiHealthy = Boolean(data) && !isError;
   const dbConnected = data?.database === "connected";
+  const redisConnected = data?.redis === "connected";
 
   return (
     <Card>
@@ -53,7 +54,7 @@ export function SystemStatus() {
         </Button>
       </CardHeader>
 
-      <CardContent className="grid gap-3 sm:grid-cols-2">
+      <CardContent className="grid gap-3 sm:grid-cols-3">
         <div className="flex items-center justify-between rounded-lg border p-3.5">
           <div className="flex items-center gap-3">
             <Activity className="h-4 w-4 text-muted-foreground" />
@@ -100,6 +101,31 @@ export function SystemStatus() {
           {!isLoading ? (
             <Badge variant={dbConnected ? "secondary" : "destructive"}>
               {dbConnected ? "Healthy" : "Check DB"}
+            </Badge>
+          ) : null}
+        </div>
+
+        <div className="flex items-center justify-between rounded-lg border p-3.5">
+          <div className="flex items-center gap-3">
+            <Server className="h-4 w-4 text-muted-foreground" />
+            <div>
+              <p className="text-xs text-muted-foreground">Redis Cache</p>
+              {isLoading ? (
+                <Skeleton className="mt-1 h-4 w-24" />
+              ) : (
+                <p className="text-sm font-medium">
+                  {isError
+                    ? "Unknown"
+                    : redisConnected
+                      ? "Connected"
+                      : "Disconnected"}
+                </p>
+              )}
+            </div>
+          </div>
+          {!isLoading ? (
+            <Badge variant={redisConnected ? "secondary" : "destructive"}>
+              {redisConnected ? "Healthy" : "Check Redis"}
             </Badge>
           ) : null}
         </div>

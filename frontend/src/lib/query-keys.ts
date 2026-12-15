@@ -1,4 +1,4 @@
-import type { IssueFilterParams } from "@/types/api";
+import type { DocumentFilterParams, IssueFilterParams } from "@/types/api";
 
 export const queryKeys = {
   auth: {
@@ -32,5 +32,14 @@ export const queryKeys = {
       issueId: string,
       params?: { limit?: number; offset?: number },
     ) => ["orgs", orgId, "issues", issueId, "comments", params ?? {}] as const,
+  },
+  documents: {
+    root: (orgId: string | undefined) => ["orgs", orgId, "documents"] as const,
+    listRoot: (orgId: string | undefined) =>
+      ["orgs", orgId, "documents", "list"] as const,
+    list: (orgId: string | undefined, filters?: DocumentFilterParams) =>
+      ["orgs", orgId, "documents", "list", filters ?? {}] as const,
+    detail: (orgId: string | undefined, documentId: string) =>
+      ["orgs", orgId, "documents", "detail", documentId] as const,
   },
 };

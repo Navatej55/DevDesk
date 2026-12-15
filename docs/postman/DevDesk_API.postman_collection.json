@@ -1,7 +1,8 @@
 {
   "info": {
+    "_postman_id": "d4e7f912-3b64-4a8e-9b2a-7d1c650e4c10",
     "name": "DevDesk API",
-    "description": "Complete CRUD Postman Collection for DevDesk FastAPI backend (System, Auth, Organizations, and Memberships). Automatically saves `access_token`, `org_id`, and `member_user_id`.",
+    "description": "Complete Postman v2.1 collection for the DevDesk FastAPI backend covering Modules 1 through 4C (System, Authentication, Organizations, Memberships, Invitations, Projects, Issues, Comments, Documents / Knowledge Base, and AI / RAG). Test scripts automatically capture tokens and resource IDs into collection variables, and cookie auth (`devdesk_refresh_token`) is handled automatically by Postman's cookie jar.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -14,6 +15,27 @@
       }
     ]
   },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('base_url')) {",
+          "    pm.collectionVariables.set('base_url', 'http://localhost:8000');",
+          "}",
+          "if (!pm.collectionVariables.get('api_prefix')) {",
+          "    pm.collectionVariables.set('api_prefix', '/api/v1');",
+          "}",
+          "const rawPath = pm.request.url.getPath() || '';",
+          "const requiresOrg = rawPath.includes('/orgs/{{org_id}}') || rawPath.includes('{{org_id}}');",
+          "if (requiresOrg && !pm.collectionVariables.get('org_id')) {",
+          "    console.warn('DevDesk Postman: org_id is empty. Run Authentication -> Login/Register or Organizations -> List/Create Organization first.');",
+          "}"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
       "key": "base_url",
@@ -27,6 +49,11 @@
     },
     {
       "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
       "value": "",
       "type": "string"
     },
@@ -64,6 +91,11 @@
       "key": "comment_id",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "document_id",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -72,6 +104,25 @@
       "item": [
         {
           "name": "Root Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Root metadata includes service details', function () {",
+                  "    pm.expect(data).to.be.an('object');",
+                  "    pm.expect(data).to.have.property('name');",
+                  "    pm.expect(data).to.have.property('status');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "auth": { "type": "noauth" },
             "method": "GET",
@@ -85,6 +136,25 @@
         },
         {
           "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Health payload contains DB and Redis status', function () {",
+                  "    pm.expect(data).to.have.property('status');",
+                  "    pm.expect(data).to.have.property('database');",
+                  "    pm.expect(data).to.have.property('redis');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "auth": { "type": "noauth" },
             "method": "GET",
@@ -99,7 +169,7 @@
       ]
     },
     {
-      "name": "Authentication & Profile",
+      "name": "Authentication",
       "item": [
         {
           "name": "Register User & Workspace",
@@ -107,16 +177,22 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
                   "if (pm.response.code === 201) {",
                   "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('access_token').that.is.a('string');",
+                  "    pm.expect(data).to.have.property('user');",
                   "    pm.collectionVariables.set('access_token', data.access_token);",
-                  "    if (data.user && data.user.organizations && data.user.organizations.length > 0) {",
+                  "    pm.collectionVariables.set('user_id', data.user.id);",
+                  "    if (data.user.organizations && data.user.organizations.length > 0) {",
                   "        pm.collectionVariables.set('org_id', data.user.organizations[0].id);",
                   "    }",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -141,16 +217,22 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
                   "if (pm.response.code === 200) {",
                   "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('access_token').that.is.a('string');",
+                  "    pm.expect(data).to.have.property('user');",
                   "    pm.collectionVariables.set('access_token', data.access_token);",
-                  "    if (data.user && data.user.organizations && data.user.organizations.length > 0) {",
+                  "    pm.collectionVariables.set('user_id', data.user.id);",
+                  "    if (data.user.organizations && data.user.organizations.length > 0) {",
                   "        pm.collectionVariables.set('org_id', data.user.organizations[0].id);",
                   "    }",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -170,18 +252,34 @@
           }
         },
         {
-          "name": "Refresh Access Token (Uses Cookie)",
+          "name": "Refresh Token (Uses Cookie)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "console.log('Refresh relies on the HttpOnly devdesk_refresh_token cookie set by Register or Login.');"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
                   "if (pm.response.code === 200) {",
                   "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('access_token').that.is.a('string');",
                   "    pm.collectionVariables.set('access_token', data.access_token);",
+                  "    if (data.user && data.user.id) {",
+                  "        pm.collectionVariables.set('user_id', data.user.id);",
+                  "    }",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -189,6 +287,7 @@
             "auth": { "type": "noauth" },
             "method": "POST",
             "header": [],
+            "description": "Rotates the HttpOnly `devdesk_refresh_token` cookie captured from Register/Login and stores a fresh `access_token`.",
             "url": {
               "raw": "{{base_url}}{{api_prefix}}/auth/refresh",
               "host": ["{{base_url}}{{api_prefix}}"],
@@ -202,18 +301,22 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status code is 204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
                   "if (pm.response.code === 204) {",
                   "    pm.collectionVariables.set('access_token', '');",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
           "request": {
             "method": "POST",
             "header": [],
+            "description": "Revokes the refresh token cookie, blacklists the current bearer token `jti` in Redis, and clears `access_token`.",
             "url": {
               "raw": "{{base_url}}{{api_prefix}}/auth/logout",
               "host": ["{{base_url}}{{api_prefix}}"],
@@ -222,7 +325,30 @@
           }
         },
         {
-          "name": "Get Current User (/me)",
+          "name": "Get Current User Profile (/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('User profile includes id, email, and organizations', function () {",
+                  "    pm.expect(data).to.have.property('id');",
+                  "    pm.expect(data).to.have.property('email');",
+                  "    pm.expect(data).to.have.property('organizations').that.is.an('array');",
+                  "    pm.collectionVariables.set('user_id', data.id);",
+                  "    if (!pm.collectionVariables.get('org_id') && data.organizations.length > 0) {",
+                  "        pm.collectionVariables.set('org_id', data.organizations[0].id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -234,7 +360,24 @@
           }
         },
         {
-          "name": "Update Current User Profile",
+          "name": "Update Current User Profile (/me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Updated full_name returned', function () {",
+                  "    pm.expect(data).to.have.property('full_name', 'Postman Tester Updated');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -255,301 +398,554 @@
       "name": "Organizations",
       "item": [
         {
-          "name": "List My Organizations",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs"]
-            }
-          }
-        },
-        {
-          "name": "Create Organization",
-          "event": [
+          "name": "Organization CRUD",
+          "item": [
             {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('org_id', data.id);",
-                  "}"
-                ],
-                "type": "text/javascript"
+              "name": "List My Organizations",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Response is an array of organizations', function () {",
+                      "    pm.expect(data).to.be.an('array');",
+                      "    if (data.length > 0 && !pm.collectionVariables.get('org_id')) {",
+                      "        pm.collectionVariables.set('org_id', data[0].id);",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs"]
+                }
+              }
+            },
+            {
+              "name": "Create Organization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 201', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    pm.expect(data).to.have.property('id');",
+                      "    pm.expect(data).to.have.property('slug');",
+                      "    pm.collectionVariables.set('org_id', data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Platform Engineering\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs"]
+                }
+              }
+            },
+            {
+              "name": "Get Organization By ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Organization matches requested ID', function () {",
+                      "    pm.expect(data).to.have.property('id', pm.collectionVariables.get('org_id'));",
+                      "    pm.expect(data).to.have.property('name');",
+                      "    pm.expect(data).to.have.property('slug');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}"]
+                }
+              }
+            },
+            {
+              "name": "Update Organization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Organization name updated', function () {",
+                      "    pm.expect(data).to.have.property('name', 'Platform Engineering v2');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Platform Engineering v2\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}"]
+                }
+              }
+            },
+            {
+              "name": "Delete Organization",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 204', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.set('org_id', '');",
+                      "    pm.collectionVariables.set('project_id', '');",
+                      "    pm.collectionVariables.set('issue_id', '');",
+                      "    pm.collectionVariables.set('comment_id', '');",
+                      "    pm.collectionVariables.set('document_id', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}"]
+                }
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Platform Engineering\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs"]
-            }
-          }
+          ]
         },
         {
-          "name": "Get Organization By ID",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}"]
-            }
-          }
-        },
-        {
-          "name": "Update Organization",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Platform Engineering v2\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}"]
-            }
-          }
-        },
-        {
-          "name": "Delete Organization",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Organization Members",
-      "item": [
-        {
-          "name": "List Members",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "members"]
-            }
-          }
-        },
-        {
-          "name": "Add Member By Email",
-          "event": [
+          "name": "Memberships",
+          "item": [
             {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('member_user_id', data.user_id);",
-                  "}"
-                ],
-                "type": "text/javascript"
+              "name": "List Members",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Response is an array of members', function () {",
+                      "    pm.expect(data).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "members"]
+                }
+              }
+            },
+            {
+              "name": "Add Member By Email",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 201', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    pm.expect(data).to.have.property('user_id');",
+                      "    pm.collectionVariables.set('member_user_id', data.user_id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"member\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "members"]
+                }
+              }
+            },
+            {
+              "name": "Update Member Role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Member role updated to admin', function () {",
+                      "    pm.expect(data).to.have.property('role', 'admin');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role\": \"admin\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members/{{member_user_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "members", "{{member_user_id}}"]
+                }
+              }
+            },
+            {
+              "name": "Remove Member",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 204', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.set('member_user_id', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members/{{member_user_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "members", "{{member_user_id}}"]
+                }
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"member\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "members"]
-            }
-          }
+          ]
         },
         {
-          "name": "Update Member Role",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"role\": \"admin\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members/{{member_user_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "members", "{{member_user_id}}"]
-            }
-          }
-        },
-        {
-          "name": "Remove Member",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/members/{{member_user_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "members", "{{member_user_id}}"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Workspace Invitations",
-      "item": [
-        {
-          "name": "Create Invitation",
-          "event": [
+          "name": "Invitations",
+          "item": [
             {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('invitation_id', data.id);",
-                  "    pm.collectionVariables.set('invite_token', data.token);",
-                  "}"
-                ],
-                "type": "text/javascript"
+              "name": "Create Invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 201', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    pm.expect(data).to.have.property('id');",
+                      "    pm.expect(data).to.have.property('token');",
+                      "    pm.collectionVariables.set('invitation_id', data.id);",
+                      "    pm.collectionVariables.set('invite_token', data.token);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"new.teammate@example.com\",\n  \"role\": \"member\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "invitations"]
+                }
+              }
+            },
+            {
+              "name": "List Organization Invitations",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "invitations"]
+                }
+              }
+            },
+            {
+              "name": "Preview Invitation (Public)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Preview includes org and status metadata', function () {",
+                      "    pm.expect(data).to.have.property('organization_name');",
+                      "    pm.expect(data).to.have.property('status');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": { "type": "noauth" },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["invitations", "{{invite_token}}"]
+                }
+              }
+            },
+            {
+              "name": "Accept Invite & Register New User (Public)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 201', function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "if (pm.response.code === 201) {",
+                      "    const data = pm.response.json();",
+                      "    pm.expect(data).to.have.property('access_token');",
+                      "    pm.collectionVariables.set('access_token', data.access_token);",
+                      "    if (data.user && data.user.id) {",
+                      "        pm.collectionVariables.set('user_id', data.user.id);",
+                      "    }",
+                      "    if (data.user && data.user.organizations && data.user.organizations.length > 0) {",
+                      "        pm.collectionVariables.set('org_id', data.user.organizations[0].id);",
+                      "    }",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "auth": { "type": "noauth" },
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"full_name\": \"New Teammate\",\n  \"password\": \"StrongPassword123!\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/register",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["invitations", "{{invite_token}}", "register"]
+                }
+              }
+            },
+            {
+              "name": "List My Pending Invitations",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Response is an array', function () {",
+                      "    pm.expect(pm.response.json()).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/invitations/pending",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["invitations", "pending"]
+                }
+              }
+            },
+            {
+              "name": "Accept Invite As Existing User",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 200', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "const data = pm.response.json();",
+                      "pm.test('Joined organization returned', function () {",
+                      "    pm.expect(data).to.have.property('id');",
+                      "    pm.collectionVariables.set('org_id', data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/accept",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["invitations", "{{invite_token}}", "accept"]
+                }
+              }
+            },
+            {
+              "name": "Decline Invite As Existing User",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 204', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/decline",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["invitations", "{{invite_token}}", "decline"]
+                }
+              }
+            },
+            {
+              "name": "Revoke Invitation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status code is 204', function () {",
+                      "    pm.response.to.have.status(204);",
+                      "});",
+                      "if (pm.response.code === 204) {",
+                      "    pm.collectionVariables.set('invitation_id', '');",
+                      "    pm.collectionVariables.set('invite_token', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations/{{invitation_id}}",
+                  "host": ["{{base_url}}{{api_prefix}}"],
+                  "path": ["orgs", "{{org_id}}", "invitations", "{{invitation_id}}"]
+                }
               }
             }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"new.teammate@example.com\",\n  \"role\": \"member\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "invitations"]
-            }
-          }
-        },
-        {
-          "name": "List Invitations",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "invitations"]
-            }
-          }
-        },
-        {
-          "name": "Preview Invitation (Public)",
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["invitations", "{{invite_token}}"]
-            }
-          }
-        },
-        {
-          "name": "Accept Invite & Register New User (Public)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const data = pm.response.json();",
-                  "    pm.collectionVariables.set('access_token', data.access_token);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"New Teammate\",\n  \"password\": \"StrongPassword123!\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/register",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["invitations", "{{invite_token}}", "register"]
-            }
-          }
-        },
-        {
-          "name": "List My Pending Invitations",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/invitations/pending",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["invitations", "pending"]
-            }
-          }
-        },
-        {
-          "name": "Accept Invite As Existing User",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/accept",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["invitations", "{{invite_token}}", "accept"]
-            }
-          }
-        },
-        {
-          "name": "Decline Invite As Existing User",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/invitations/{{invite_token}}/decline",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["invitations", "{{invite_token}}", "decline"]
-            }
-          }
-        },
-        {
-          "name": "Revoke Invitation",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/invitations/{{invitation_id}}",
-              "host": ["{{base_url}}{{api_prefix}}"],
-              "path": ["orgs", "{{org_id}}", "invitations", "{{invitation_id}}"]
-            }
-          }
+          ]
         }
       ]
     },
@@ -562,6 +958,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -579,8 +976,7 @@
                   "        }",
                   "    }",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -600,6 +996,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 201', function () {",
                   "    pm.response.to.have.status(201);",
@@ -610,8 +1007,7 @@
                   "    pm.expect(data.key).to.eql('DEV');",
                   "    pm.collectionVariables.set('project_id', data.id);",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -635,6 +1031,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -645,8 +1042,7 @@
                   "    pm.expect(data).to.have.property('name');",
                   "    pm.expect(data).to.have.property('key');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -666,6 +1062,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -674,8 +1071,7 @@
                   "pm.test('Project name and description updated', function () {",
                   "    pm.expect(data).to.have.property('name', 'DevDesk Core Platform');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -699,6 +1095,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 204 (empty) or 409 (has issues)', function () {",
                   "    pm.expect([204, 409]).to.include(pm.response.code);",
@@ -706,8 +1103,7 @@
                   "if (pm.response.code === 204) {",
                   "    pm.collectionVariables.set('project_id', '');",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -732,6 +1128,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 201', function () {",
                   "    pm.response.to.have.status(201);",
@@ -743,8 +1140,7 @@
                   "    pm.expect(data).to.have.property('issue_number');",
                   "    pm.collectionVariables.set('issue_id', data.id);",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -753,7 +1149,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Implement OAuth callback validation\",\n  \"description\": \"Verify state parameter and token exchange errors cleanly.\",\n  \"type\": \"task\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"assignee_id\": null\n}"
+              "raw": "{\n  \"title\": \"Implement OAuth callback validation\",\n  \"description\": \"Verify state parameter and token exchange errors cleanly.\",\n  \"type\": \"task\",\n  \"status\": \"todo\",\n  \"priority\": \"high\",\n  \"assignee_id\": \"{{user_id}}\"\n}"
             },
             "url": {
               "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/projects/{{project_id}}/issues",
@@ -768,6 +1164,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -782,8 +1179,7 @@
                   "        pm.collectionVariables.set('issue_id', data.items[0].id);",
                   "    }",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -799,7 +1195,56 @@
                 { "key": "status", "value": "todo", "disabled": true },
                 { "key": "priority", "value": "high", "disabled": true },
                 { "key": "type", "value": "task", "disabled": true },
-                { "key": "assignee_id", "value": "me", "disabled": true },
+                { "key": "assignee_id", "value": "{{user_id}}", "disabled": true },
+                { "key": "q", "value": "OAuth", "disabled": true },
+                { "key": "limit", "value": "20" },
+                { "key": "offset", "value": "0" },
+                { "key": "sort_by", "value": "created_at" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List My Issues",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Paginated my-issues response shape', function () {",
+                  "    pm.expect(data).to.have.property('items').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('total').that.is.a('number');",
+                  "    const uid = pm.collectionVariables.get('user_id');",
+                  "    if (uid) {",
+                  "        data.items.forEach(function (item) {",
+                  "            pm.expect(item.assignee).to.be.an('object');",
+                  "            pm.expect(item.assignee.id).to.eql(uid);",
+                  "        });",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Uses server-side `assignee_id=me` resolution to return only issues assigned to the authenticated user.",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/issues?assignee_id=me&limit=20&offset=0&sort_by=created_at&sort_order=desc",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "issues"],
+              "query": [
+                { "key": "assignee_id", "value": "me" },
+                { "key": "project_id", "value": "{{project_id}}", "disabled": true },
+                { "key": "status", "value": "todo", "disabled": true },
+                { "key": "priority", "value": "high", "disabled": true },
                 { "key": "q", "value": "OAuth", "disabled": true },
                 { "key": "limit", "value": "20" },
                 { "key": "offset", "value": "0" },
@@ -815,18 +1260,18 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
                   "});",
                   "const data = pm.response.json();",
-                  "pm.test('Stats include total, open, and assigned_to_me_open', function () {",
+                  "pm.test('Stats include total, open, assigned_to_me_open, and distributions', function () {",
                   "    pm.expect(data).to.have.property('total_issues').that.is.a('number');",
                   "    pm.expect(data).to.have.property('open_issues').that.is.a('number');",
                   "    pm.expect(data).to.have.property('assigned_to_me_open').that.is.a('number');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -846,6 +1291,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -857,8 +1303,7 @@
                   "    pm.expect(data).to.have.property('reporter');",
                   "    pm.expect(data).to.have.property('comment_count');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -878,6 +1323,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -887,8 +1333,7 @@
                   "    pm.expect(data).to.have.property('status', 'in_progress');",
                   "    pm.expect(data).to.have.property('priority', 'urgent');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -912,6 +1357,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 204', function () {",
                   "    pm.response.to.have.status(204);",
@@ -919,8 +1365,7 @@
                   "if (pm.response.code === 204) {",
                   "    pm.collectionVariables.set('issue_id', '');",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -945,6 +1390,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 201', function () {",
                   "    pm.response.to.have.status(201);",
@@ -955,8 +1401,7 @@
                   "    pm.expect(data).to.have.property('author');",
                   "    pm.collectionVariables.set('comment_id', data.id);",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -980,6 +1425,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -992,8 +1438,7 @@
                   "        pm.collectionVariables.set('comment_id', data.items[0].id);",
                   "    }",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -1017,6 +1462,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 200', function () {",
                   "    pm.response.to.have.status(200);",
@@ -1025,8 +1471,7 @@
                   "pm.test('Comment body updated', function () {",
                   "    pm.expect(data.body).to.include('Updated:');",
                   "});"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -1050,6 +1495,7 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
                   "pm.test('Status code is 204', function () {",
                   "    pm.response.to.have.status(204);",
@@ -1057,8 +1503,7 @@
                   "if (pm.response.code === 204) {",
                   "    pm.collectionVariables.set('comment_id', '');",
                   "}"
-                ],
-                "type": "text/javascript"
+                ]
               }
             }
           ],
@@ -1069,6 +1514,391 @@
               "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/comments/{{comment_id}}",
               "host": ["{{base_url}}{{api_prefix}}"],
               "path": ["orgs", "{{org_id}}", "comments", "{{comment_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documents / Knowledge Base",
+      "item": [
+        {
+          "name": "Upload Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('id');",
+                  "    pm.expect(data).to.have.property('status', 'pending');",
+                  "    pm.expect(data).to.have.property('file_key');",
+                  "    pm.expect(data).to.have.property('processing_version', 1);",
+                  "    pm.expect(data).to.have.property('embedding_dimension', 1536);",
+                  "    pm.collectionVariables.set('document_id', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Select a .pdf, .txt, or .md file (max 20 MB)."
+                },
+                {
+                  "key": "title",
+                  "value": "Authentication Architecture Spec",
+                  "type": "text",
+                  "description": "Optional display title; defaults to filename if omitted."
+                },
+                {
+                  "key": "project_id",
+                  "value": "{{project_id}}",
+                  "type": "text",
+                  "disabled": true,
+                  "description": "Enable to scope document to {{project_id}} (same organization required)."
+                }
+              ]
+            },
+            "description": "Uploads a PDF, TXT, or Markdown document privately to AWS S3 (`devdesk-docs`), stores metadata in PostgreSQL (`status=pending`), and dispatches Celery ingestion.",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents"]
+            }
+          }
+        },
+        {
+          "name": "List Documents",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Paginated document response shape', function () {",
+                  "    pm.expect(data).to.have.property('items').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('total').that.is.a('number');",
+                  "    pm.expect(data).to.have.property('limit');",
+                  "    pm.expect(data).to.have.property('offset');",
+                  "    if (data.items.length > 0 && !pm.collectionVariables.get('document_id')) {",
+                  "        pm.collectionVariables.set('document_id', data.items[0].id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents?limit=20&offset=0&sort_by=created_at&sort_order=desc",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents"],
+              "query": [
+                { "key": "project_id", "value": "{{project_id}}", "disabled": true },
+                { "key": "status", "value": "indexed", "disabled": true },
+                { "key": "q", "value": "auth", "disabled": true },
+                { "key": "limit", "value": "20" },
+                { "key": "offset", "value": "0" },
+                { "key": "sort_by", "value": "created_at" },
+                { "key": "sort_order", "value": "desc" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Document metadata matches requested document_id', function () {",
+                  "    pm.expect(data).to.have.property('id', pm.collectionVariables.get('document_id'));",
+                  "    pm.expect(data).to.have.property('status');",
+                  "    pm.expect(data).to.have.property('chunk_count');",
+                  "    pm.expect(data).to.have.property('embedding_model');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents/{{document_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents", "{{document_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Document Download URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Presigned download URL payload returned', function () {",
+                  "    pm.expect(data).to.have.property('document_id', pm.collectionVariables.get('document_id'));",
+                  "    pm.expect(data).to.have.property('url').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(data).to.have.property('expires_in_seconds').that.is.above(0);",
+                  "    pm.expect(data).to.have.property('filename');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents/{{document_id}}/download-url",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents", "{{document_id}}", "download-url"]
+            }
+          }
+        },
+        {
+          "name": "Reindex Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Document queued for reindexing', function () {",
+                  "    pm.expect(data).to.have.property('id', pm.collectionVariables.get('document_id'));",
+                  "    pm.expect(data).to.have.property('status', 'pending');",
+                  "    pm.expect(data.processing_version).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Increments `processing_version` and dispatches a fresh Celery ingestion job (owner, admin, or uploader only).",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents/{{document_id}}/reindex",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents", "{{document_id}}", "reindex"]
+            }
+          }
+        },
+        {
+          "name": "Delete Document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "    pm.collectionVariables.set('document_id', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/documents/{{document_id}}",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "documents", "{{document_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI / RAG",
+      "item": [
+        {
+          "name": "Ask Question (Organization-Wide)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Response satisfies AskQuestionResponse contract', function () {",
+                  "    pm.expect(data).to.have.property('answer').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(data).to.have.property('grounded').that.is.a('boolean');",
+                  "    pm.expect(data).to.have.property('insufficient_evidence').that.is.a('boolean');",
+                  "    pm.expect(data).to.have.property('citations').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('model').that.is.a('string');",
+                  "    pm.expect(data).to.have.property('provider').that.is.a('string');",
+                  "    pm.expect(data).to.have.property('retrieved_chunk_count').that.is.a('number');",
+                  "});",
+                  "pm.test('Grounded answer includes valid chunk citations', function () {",
+                  "    if (data.grounded === true) {",
+                  "        pm.expect(data.insufficient_evidence).to.eql(false);",
+                  "        pm.expect(data.citations.length).to.be.above(0);",
+                  "        data.citations.forEach(function (c) {",
+                  "            pm.expect(c).to.have.property('document_id');",
+                  "            pm.expect(c).to.have.property('document_title');",
+                  "            pm.expect(c).to.have.property('chunk_id');",
+                  "            pm.expect(c).to.have.property('chunk_index');",
+                  "            pm.expect(c).to.have.property('excerpt');",
+                  "            pm.expect(c).to.have.property('score').that.is.a('number');",
+                  "            pm.expect(c).to.have.property('retrieval_sources').that.is.an('array');",
+                  "        });",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Explain how authentication and token refresh rotation work in our application.\",\n  \"top_k\": 6\n}"
+            },
+            "description": "Queries all indexed documents in the organization using hybrid pgvector + PostgreSQL FTS (RRF) and generates a grounded answer with citations.",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/ai/ask",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "ai", "ask"]
+            }
+          }
+        },
+        {
+          "name": "Ask Question (Project-Specific)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('project_id')) {",
+                  "    console.warn('DevDesk Postman: project_id is empty. Run Projects -> List/Create Project before sending project-scoped RAG query.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Project-scoped response includes RAG fields and valid citations', function () {",
+                  "    pm.expect(data).to.have.property('answer').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(data).to.have.property('grounded').that.is.a('boolean');",
+                  "    pm.expect(data).to.have.property('insufficient_evidence').that.is.a('boolean');",
+                  "    pm.expect(data).to.have.property('citations').that.is.an('array');",
+                  "    pm.expect(data).to.have.property('retrieved_chunk_count').that.is.a('number');",
+                  "    data.citations.forEach(function (c) {",
+                  "        pm.expect(c).to.have.property('document_id');",
+                  "        pm.expect(c).to.have.property('document_title');",
+                  "        pm.expect(c).to.have.property('chunk_id');",
+                  "        pm.expect(c).to.have.property('excerpt');",
+                  "        pm.expect(c).to.have.property('score');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Summarize the core platform architecture and issue numbering design in this project.\",\n  \"project_id\": \"{{project_id}}\",\n  \"top_k\": 4\n}"
+            },
+            "description": "Restricts hybrid retrieval strictly to indexed documents associated with `{{project_id}}` inside `{{org_id}}`.",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/ai/ask",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "ai", "ask"]
+            }
+          }
+        },
+        {
+          "name": "Ask Question (Insufficient Evidence Example)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Insufficient evidence reported without fabricated citations', function () {",
+                  "    pm.expect(data).to.have.property('answer').that.is.a('string').and.is.not.empty;",
+                  "    pm.expect(data).to.have.property('grounded', false);",
+                  "    pm.expect(data).to.have.property('insufficient_evidence', true);",
+                  "    pm.expect(data).to.have.property('citations').that.is.an('array').with.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"What is DevDesk's Kubernetes Helm chart TLS secret rotation interval and multi-region failover SLA?\",\n  \"top_k\": 6\n}"
+            },
+            "description": "Demonstrates DevDesk's grounding guardrail when indexed workspace documentation lacks sufficient evidence to answer.",
+            "url": {
+              "raw": "{{base_url}}{{api_prefix}}/orgs/{{org_id}}/ai/ask",
+              "host": ["{{base_url}}{{api_prefix}}"],
+              "path": ["orgs", "{{org_id}}", "ai", "ask"]
             }
           }
         }

@@ -128,3 +128,28 @@
     @apply font-sans;
   }
 }
+
+/* KaTeX math layout and light/dark theme readability */
+.katex {
+  font-size: 1em;
+  color: inherit;
+}
+
+.katex-display {
+  margin: 0.75rem 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+.katex-display > .katex {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.katex-error {
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}

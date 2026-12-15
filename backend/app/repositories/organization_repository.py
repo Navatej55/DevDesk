@@ -1,9 +1,11 @@
 import uuid
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.document import Document, DocumentChunk
+from app.db.base import utc_now
+from app.models.document import Document, DocumentChunk, StorageCleanupRecord
 from app.models.issue import Comment, Issue
 from app.models.organization import (
     Membership,
@@ -121,6 +123,26 @@ class OrganizationRepository:
         """Delete an organization and all tenant records in dependency order."""
         org_id = org.id
         # Clean up leaf -> parent order so RESTRICT FKs (e.g., issues.project_id) never conflict.
+        # Record document S3 object keys for durable cleanup before deleting DB rows.
+        doc_keys = (
+            await self.db.execute(
+                select(Document.file_key).where(Document.organization_id == org_id)
+            )
+        ).scalars().all()
+        now = utc_now()
+        for key in doc_keys:
+            await self.db.execute(
+                pg_insert(StorageCleanupRecord)
+                .values(
+                    id=uuid.uuid4(),
+                    organization_id=org_id,
+                    file_key=key,
+                    reason="org_deleted",
+                    attempts=0,
+                    next_retry_at=now,
+                )
+                .on_conflict_do_nothing(index_elements=[StorageCleanupRecord.file_key])
+            )
         await self.db.execute(delete(Comment).where(Comment.organization_id == org_id))
         await self.db.execute(delete(Issue).where(Issue.organization_id == org_id))
         await self.db.execute(

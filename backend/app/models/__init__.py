@@ -4,7 +4,12 @@ All models are exported here so Alembic autogenerate discovers them cleanly.
 """
 
 from app.db.base import Base
-from app.models.document import Document, DocumentChunk, DocumentStatus
+from app.models.document import (
+    Document,
+    DocumentChunk,
+    DocumentStatus,
+    StorageCleanupRecord,
+)
 from app.models.issue import Comment, Issue, IssuePriority, IssueStatus, IssueType
 from app.models.organization import (
     InvitationStatus,
@@ -34,5 +39,6 @@ __all__ = [
     "OrganizationInvitation",
     "Project",
     "RefreshToken",
+    "StorageCleanupRecord",
     "User",
 ]

@@ -15,6 +15,7 @@ import {
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
+import { ProjectDirectoryRowsSkeleton } from "@/components/layout/route-loading-skeleton";
 import {
   DeleteProjectDialog,
   ProjectFormDialog,
@@ -30,7 +31,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { projectsApi } from "@/lib/api/projects";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
@@ -151,11 +151,7 @@ export default function ProjectsPage() {
         ) : null}
 
         {projectsQuery.isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-16 w-full rounded-lg" />
-            <Skeleton className="h-16 w-full rounded-lg" />
-            <Skeleton className="h-16 w-full rounded-lg" />
-          </div>
+          <ProjectDirectoryRowsSkeleton />
         ) : projectsQuery.isError ? (
           <Card className="border-destructive/40">
             <CardContent className="flex flex-col items-start justify-between gap-3 py-6 sm:flex-row sm:items-center">

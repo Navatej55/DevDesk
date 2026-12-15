@@ -495,3 +495,84 @@ async def test_refresh_rotation_reuse_detection_and_logout(
     revoked_refresh = await async_client.post("/api/v1/auth/refresh")
     assert revoked_refresh.status_code == 401
 
+
+@pytest.mark.asyncio
+async def test_security_hardening_guards_and_rate_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify production config guard, Redis revocation fail-closed option, and rate limiting."""
+    from unittest.mock import AsyncMock, patch
+
+    from fastapi import HTTPException
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    from app.core.config import Settings
+    from app.core.rate_limit import enforce_rate_limit
+    from app.core.redis import get_redis, is_jti_blacklisted
+
+    # 1. Production environment must reject placeholder SECRET_KEY or COOKIE_SECURE=False
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="change_me_generate_a_long_random_string",
+            COOKIE_SECURE=True,
+        )
+
+    with pytest.raises(ValueError, match="COOKIE_SECURE"):
+        Settings(
+            ENVIRONMENT="production",
+            SECRET_KEY="x" * 40,
+            COOKIE_SECURE=False,
+        )
+
+    prod_ok = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="x" * 40,
+        COOKIE_SECURE=True,
+    )
+    assert prod_ok.COOKIE_SECURE is True
+
+    # 2. Redis jti check should fail closed (503) when AUTH_FAIL_CLOSED_ON_REDIS_ERROR=True
+    broken_redis = AsyncMock()
+    broken_redis.exists.side_effect = RedisConnectionError("redis down")
+    with patch("app.core.redis.get_redis", return_value=broken_redis):
+        monkeypatch.setattr(get_settings(), "AUTH_FAIL_CLOSED_ON_REDIS_ERROR", False)
+        assert await is_jti_blacklisted("some-jti") is False
+
+        monkeypatch.setattr(get_settings(), "AUTH_FAIL_CLOSED_ON_REDIS_ERROR", True)
+        with pytest.raises(HTTPException) as exc_info:
+            await is_jti_blacklisted("some-jti")
+        assert exc_info.value.status_code == 503
+        monkeypatch.setattr(get_settings(), "AUTH_FAIL_CLOSED_ON_REDIS_ERROR", False)
+
+    # 3. Redis rate limiter should enforce max_requests and return 429 + Retry-After
+    scope = f"test-rl-{uuid.uuid4().hex[:8]}"
+    redis_key = f"rl:{scope}:127.0.0.1"
+    try:
+        await enforce_rate_limit(
+            scope=scope,
+            client_ip="127.0.0.1",
+            max_requests=2,
+            window_seconds=30,
+        )
+        await enforce_rate_limit(
+            scope=scope,
+            client_ip="127.0.0.1",
+            max_requests=2,
+            window_seconds=30,
+        )
+        with pytest.raises(HTTPException) as rl_exc:
+            await enforce_rate_limit(
+                scope=scope,
+                client_ip="127.0.0.1",
+                max_requests=2,
+                window_seconds=30,
+            )
+        assert rl_exc.value.status_code == 429
+        assert rl_exc.value.headers is not None
+        assert "Retry-After" in rl_exc.value.headers
+    finally:
+        await get_redis().delete(redis_key)
+        await close_redis()
+
+

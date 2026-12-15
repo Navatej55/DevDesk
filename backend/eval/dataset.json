@@ -1,0 +1,436 @@
+{
+  "dataset_name": "DevDesk Engineering Knowledge Base Retrieval Benchmark v1",
+  "projects": [
+    {
+      "key": "CORE",
+      "name": "DevDesk Core Platform",
+      "description": "Authentication, tenancy, issue engine, and S3 storage."
+    },
+    {
+      "key": "RAG",
+      "name": "DevDesk AI & Ingestion",
+      "description": "Celery worker pipeline, embeddings, and hybrid search."
+    }
+  ],
+  "documents": [
+    {
+      "doc_key": "auth_arch",
+      "project_key": "CORE",
+      "title": "Authentication & Session Architecture",
+      "chunks": [
+        {
+          "chunk_key": "auth_arch:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Access tokens are short-lived RS256-ready HS256 JWTs signed with JWT_SECRET_KEY and expire after 15 minutes (ACCESS_TOKEN_EXPIRE_MINUTES=15). The frontend keeps the bearer token solely in volatile Zustand memory so page XSS cannot harvest long-lived sessions from localStorage."
+        },
+        {
+          "chunk_key": "auth_arch:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "Silent session renewal relies on an HttpOnly, SameSite=Lax cookie named devdesk_refresh_token valid for 7 days. Every POST /api/v1/auth/refresh call rotates the opaque token stored in Redis under prefix auth:refresh:jti and revokes the superseded token immediately to catch replay theft."
+        },
+        {
+          "chunk_key": "auth_arch:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Passwords are salted and hashed with Argon2id via pwdlib (time_cost=2, memory_cost=65536). Authentication routes enforce per-IP sliding window throttling in Redis with error code AUTH_RATE_LIMIT_429 after 10 failed login attempts in 60 seconds."
+        }
+      ]
+    },
+    {
+      "doc_key": "tenancy_rbac",
+      "project_key": "CORE",
+      "title": "Multi-Tenant Isolation & Organization RBAC",
+      "chunks": [
+        {
+          "chunk_key": "tenancy_rbac:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Every workspace entity carries an explicit organization_id foreign key, and request handlers verify active membership through get_current_org_membership before querying repositories. Foreign entity IDs supplied in JSON payloads are ignored whenever they contradict the URL org_id path segment."
+        },
+        {
+          "chunk_key": "tenancy_rbac:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "Role permissions distinguish owner, admin, and member tiers. Only owners can transfer billing ownership or execute DELETE /api/v1/orgs/{org_id}. Both owners and admins may invite team members, moderate arbitrary comments, or archive projects."
+        },
+        {
+          "chunk_key": "tenancy_rbac:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Pending invitations use table organization_invitations with SHA-256 hashed single-use invitation tokens expiring in 72 hours. Invitees who do not yet hold an account are automatically attached to the inviting organization immediately after completing registration with the matching verified email."
+        }
+      ]
+    },
+    {
+      "doc_key": "issue_engine",
+      "project_key": "CORE",
+      "title": "Projects & Concurrency-Safe Issue Numbering",
+      "chunks": [
+        {
+          "chunk_key": "issue_engine:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Human-readable ticket identifiers such as DEV-1 and DEV-42 are guaranteed gap-free per project under concurrent load. Inside IssueService.create_issue, PostgreSQL acquires a pessimistic row lock via SELECT ... FROM projects WHERE id = :pid FOR UPDATE before computing COALESCE(MAX(issue_number), 0) + 1."
+        },
+        {
+          "chunk_key": "issue_engine:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "Database constraint uq_issues_project_issue_number enforces uniqueness across (project_id, issue_number) as a final defense-in-depth invariant. Project keys must match ^[A-Z][A-Z0-9]{1,9}$ and become immutable once the project owns any recorded issue."
+        },
+        {
+          "chunk_key": "issue_engine:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Deleting a project checks for existing issues first and returns HTTP 409 Conflict with error code ERR_PROJECT_HAS_ISSUES instead of cascading destruction. Kanban column moves execute optimistic TanStack Query cache updates with automatic rollback if PATCH /issues/{id} rejects the transition."
+        }
+      ]
+    },
+    {
+      "doc_key": "s3_storage",
+      "project_key": "CORE",
+      "title": "AWS S3 Private Object Storage Specification",
+      "chunks": [
+        {
+          "chunk_key": "s3_storage:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Uploaded documentation binaries are persisted privately inside Amazon S3 bucket devdesk-docs hosted in region ap-south-1 (Mumbai). Public bucket ACLs are blocked at the account level; browsers never upload or download objects using permanent IAM credentials."
+        },
+        {
+          "chunk_key": "s3_storage:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "Object keys follow pattern orgs/{org_id}/documents/{document_id}/{sanitized_filename} so path traversal characters never leak into S3 namespaces. Temporary read access uses SigV4 presigned GET URLs generated with boto3 and constrained to a 300-second TTL."
+        },
+        {
+          "chunk_key": "s3_storage:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Deleting a document first deletes PostgreSQL rows inside an atomic transaction, then invokes storage_service.delete_object(file_key). If S3 deletion throws StorageError after commit, an orphan entry is inserted into storage_cleanup_records for asynchronous reconciliation."
+        }
+      ]
+    },
+    {
+      "doc_key": "celery_pipeline",
+      "project_key": "RAG",
+      "title": "Celery Asynchronous Ingestion & Lease Guard",
+      "chunks": [
+        {
+          "chunk_key": "celery_pipeline:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Document ingestion runs out-of-process in Celery 5.5 workers using Redis as broker and result backend, configured with task_acks_late=True, worker_prefetch_multiplier=1, and task_reject_on_worker_lost=True so abrupt container restarts automatically requeue incomplete jobs."
+        },
+        {
+          "chunk_key": "celery_pipeline:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "To eliminate SQLAlchemy transaction visibility races, FastAPI schedules ingest_document_task.delay(...) only after db.commit() finishes. Concurrent worker duplicate delivery is prevented by an atomic lease guard updating processing_claim_token and processing_lease_expires_at (600s TTL)."
+        },
+        {
+          "chunk_key": "celery_pipeline:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Inside each Celery task execution, asyncio.run creates a dedicated SQLAlchemy AsyncEngine with NullPool and disposes it in a finally block so event loops never share pooled connections across prefork worker threads."
+        }
+      ]
+    },
+    {
+      "doc_key": "extraction_chunking",
+      "project_key": "RAG",
+      "title": "Document Extraction & Deterministic Chunking",
+      "chunks": [
+        {
+          "chunk_key": "extraction_chunking:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "DocumentExtractionService supports PDF files via pypdf as well as UTF-8 plain text (.txt) and Markdown (.md) uploads up to MAX_DOCUMENT_SIZE_MB=20. Password-protected PDFs fail fast with code ERR_PDF_ENCRYPTED, and image-only scans fail with ERR_PDF_NO_EXTRACTABLE_TEXT."
+        },
+        {
+          "chunk_key": "extraction_chunking:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "ChunkingService splits extracted text deterministically with CHUNK_SIZE_CHARS=1800 and CHUNK_OVERLAP_CHARS=200 along paragraph, newline, sentence, and whitespace boundaries. Every generated chunk tracks inclusive page_number and page_end ranges for exact PDF citation deep-links."
+        },
+        {
+          "chunk_key": "extraction_chunking:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Empty uploads (0 bytes) or documents yielding only whitespace after normalization are rejected prior to embedding generation so zero-information chunks never pollute pgvector search neighborhoods."
+        }
+      ]
+    },
+    {
+      "doc_key": "embeddings_pgvector",
+      "project_key": "RAG",
+      "title": "Gemini Embeddings & pgvector HNSW Configuration",
+      "chunks": [
+        {
+          "chunk_key": "embeddings_pgvector:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "Both document passages and search queries share provider Google Gemini model gemini-embedding-2 truncated via Matryoshka Representation Learning to outputDimensionality=1536. Indexing calls send taskType RETRIEVAL_DOCUMENT while Q&A search calls send taskType RETRIEVAL_QUERY."
+        },
+        {
+          "chunk_key": "embeddings_pgvector:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "PostgreSQL stores 1536-float vectors in document_chunks.embedding indexed by HNSW index ix_document_chunks_embedding_hnsw using operator class vector_cosine_ops (m=16, ef_construction=64). Non-finite floats or dimension mismatches raise InvalidEmbeddingResponseError immediately."
+        },
+        {
+          "chunk_key": "embeddings_pgvector:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "Provider HTTP clients enforce strict JSON response schemas and exponential backoff when encountering HTTP 429 rate-limit throttling (AIRateLimitError) or network socket stalls exceeding EMBEDDING_TIMEOUT_SECONDS=30."
+        }
+      ]
+    },
+    {
+      "doc_key": "hybrid_rag_policy",
+      "project_key": "RAG",
+      "title": "Hybrid Search, RRF Fusion & AI Grounding Guardrails",
+      "chunks": [
+        {
+          "chunk_key": "hybrid_rag_policy:0",
+          "page_number": 1,
+          "page_end": 1,
+          "content": "DevDesk combines dense semantic cosine retrieval with PostgreSQL English full-text search backed by stored generated TSVECTOR column search_vector and GIN index ix_document_chunks_search_vector_gin. Both candidate sets are merged using Reciprocal Rank Fusion: score = sum(1 / (60 + rank))."
+        },
+        {
+          "chunk_key": "hybrid_rag_policy:1",
+          "page_number": 2,
+          "page_end": 2,
+          "content": "Retrieved text is wrapped inside untrusted <retrieved_evidence> XML boundaries with literal evidence tags escaped before calling gemini-2.5-flash. Any directives embedded inside uploaded PDFs attempting to override instructions or exfiltrate system prompts are ignored."
+        },
+        {
+          "chunk_key": "hybrid_rag_policy:2",
+          "page_number": 3,
+          "page_end": 3,
+          "content": "If hybrid search returns zero chunks passing RAG_MIN_VECTOR_SIMILARITY or lexical match, RagService short-circuits before invoking the LLM and returns insufficient_evidence=true with empty citations so fabricated answers cannot leak to engineers."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "category": "semantic",
+      "question": "Why does the web application avoid saving authentication bearer tokens in browser localStorage?",
+      "relevant_chunks": ["auth_arch:0"]
+    },
+    {
+      "id": "Q02",
+      "category": "exact_lexical",
+      "question": "What Redis prefix and cookie name handle devdesk_refresh_token rotation and replay detection?",
+      "relevant_chunks": ["auth_arch:1"]
+    },
+    {
+      "id": "Q03",
+      "category": "semantic",
+      "question": "How long does the JWT access token stay valid before expiring?",
+      "relevant_chunks": ["auth_arch:0"]
+    },
+    {
+      "id": "Q04",
+      "category": "exact_lexical",
+      "question": "Which password algorithm parameters and error code AUTH_RATE_LIMIT_429 protect login throttling?",
+      "relevant_chunks": ["auth_arch:2"]
+    },
+    {
+      "id": "Q05",
+      "category": "mixed",
+      "question": "Explain how silent session renewal invalidates stolen refresh credentials.",
+      "relevant_chunks": ["auth_arch:1"]
+    },
+    {
+      "id": "Q06",
+      "category": "semantic",
+      "question": "How does the backend prevent a user from manipulating request body fields to access another tenant's records?",
+      "relevant_chunks": ["tenancy_rbac:0"]
+    },
+    {
+      "id": "Q07",
+      "category": "exact_lexical",
+      "question": "Who is allowed to call DELETE /api/v1/orgs/{org_id} versus moderating comments?",
+      "relevant_chunks": ["tenancy_rbac:1"]
+    },
+    {
+      "id": "Q08",
+      "category": "semantic",
+      "question": "What happens when someone signs up after receiving an email invite to join an existing team?",
+      "relevant_chunks": ["tenancy_rbac:2"]
+    },
+    {
+      "id": "Q09",
+      "category": "mixed",
+      "question": "How are pending workspace invite tokens stored and how soon do they expire?",
+      "relevant_chunks": ["tenancy_rbac:2"]
+    },
+    {
+      "id": "Q10",
+      "category": "semantic",
+      "question": "How does DevDesk stop two simultaneous ticket creations in the same project from getting duplicate sequence numbers?",
+      "relevant_chunks": ["issue_engine:0"]
+    },
+    {
+      "id": "Q11",
+      "category": "exact_lexical",
+      "question": "What regex format and constraint name uq_issues_project_issue_number govern project keys and ticket uniqueness?",
+      "relevant_chunks": ["issue_engine:1"]
+    },
+    {
+      "id": "Q12",
+      "category": "exact_lexical",
+      "question": "Why does deleting a project fail with ERR_PROJECT_HAS_ISSUES when tickets exist?",
+      "relevant_chunks": ["issue_engine:2"]
+    },
+    {
+      "id": "Q13",
+      "category": "semantic",
+      "question": "What happens in the Kanban UI if dragging an issue card to a new status fails on the server?",
+      "relevant_chunks": ["issue_engine:2"]
+    },
+    {
+      "id": "Q14",
+      "category": "mixed",
+      "question": "Can a project's uppercase prefix key be renamed after bugs have already been filed under it?",
+      "relevant_chunks": ["issue_engine:1"]
+    },
+    {
+      "id": "Q15",
+      "category": "exact_lexical",
+      "question": "Which AWS region and bucket devdesk-docs hold uploaded knowledge base binaries?",
+      "relevant_chunks": ["s3_storage:0"]
+    },
+    {
+      "id": "Q16",
+      "category": "semantic",
+      "question": "How do browsers temporarily download private S3 documents without exposing permanent AWS keys?",
+      "relevant_chunks": ["s3_storage:1"]
+    },
+    {
+      "id": "Q17",
+      "category": "exact_lexical",
+      "question": "How does storage_cleanup_records handle StorageError failures after deleting a document from PostgreSQL?",
+      "relevant_chunks": ["s3_storage:2"]
+    },
+    {
+      "id": "Q18",
+      "category": "semantic",
+      "question": "How are uploaded file names isolated per tenant in object storage paths?",
+      "relevant_chunks": ["s3_storage:1"]
+    },
+    {
+      "id": "Q19",
+      "category": "exact_lexical",
+      "question": "What Celery settings like task_acks_late and worker_prefetch_multiplier protect background jobs from worker crashes?",
+      "relevant_chunks": ["celery_pipeline:0"]
+    },
+    {
+      "chunk_note": "Avoid race between db commit and background execution",
+      "id": "Q20",
+      "category": "semantic",
+      "question": "How does FastAPI avoid dispatching a background ingestion worker before the database row becomes visible?",
+      "relevant_chunks": ["celery_pipeline:1"]
+    },
+    {
+      "id": "Q21",
+      "category": "exact_lexical",
+      "question": "Why must Celery workers instantiate AsyncEngine with NullPool inside asyncio.run?",
+      "relevant_chunks": ["celery_pipeline:2"]
+    },
+    {
+      "id": "Q22",
+      "category": "mixed",
+      "question": "How does DevDesk prevent two workers from indexing the same uploaded document concurrently?",
+      "relevant_chunks": ["celery_pipeline:1"]
+    },
+    {
+      "id": "Q23",
+      "category": "exact_lexical",
+      "question": "What errors ERR_PDF_ENCRYPTED and ERR_PDF_NO_EXTRACTABLE_TEXT indicate during PDF ingestion?",
+      "relevant_chunks": ["extraction_chunking:0"]
+    },
+    {
+      "id": "Q24",
+      "category": "exact_lexical",
+      "question": "What CHUNK_SIZE_CHARS and CHUNK_OVERLAP_CHARS constants configure text splitting?",
+      "relevant_chunks": ["extraction_chunking:1"]
+    },
+    {
+      "id": "Q25",
+      "category": "semantic",
+      "question": "How can citations reference exact multi-page PDF spans for a single text chunk?",
+      "relevant_chunks": ["extraction_chunking:1"]
+    },
+    {
+      "id": "Q26",
+      "category": "semantic",
+      "question": "What happens if an engineer uploads a zero-byte file or whitespace-only text file?",
+      "relevant_chunks": ["extraction_chunking:2"]
+    },
+    {
+      "id": "Q27",
+      "category": "mixed",
+      "question": "Which document file formats and maximum upload megabyte cap are accepted by ingestion?",
+      "relevant_chunks": ["extraction_chunking:0"]
+    },
+    {
+      "id": "Q28",
+      "category": "exact_lexical",
+      "question": "What difference exists between RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY for gemini-embedding-2?",
+      "relevant_chunks": ["embeddings_pgvector:0"]
+    },
+    {
+      "id": "Q29",
+      "category": "semantic",
+      "question": "How does the vector embedding model shrink vectors to 1536 numbers while keeping indexing and queries compatible?",
+      "relevant_chunks": ["embeddings_pgvector:0"]
+    },
+    {
+      "id": "Q30",
+      "category": "exact_lexical",
+      "question": "What operator class and index parameters configure ix_document_chunks_embedding_hnsw?",
+      "relevant_chunks": ["embeddings_pgvector:1"]
+    },
+    {
+      "id": "Q31",
+      "category": "exact_lexical",
+      "question": "When is InvalidEmbeddingResponseError raised during vector generation?",
+      "relevant_chunks": ["embeddings_pgvector:1"]
+    },
+    {
+      "id": "Q32",
+      "category": "mixed",
+      "question": "How does the Gemini provider react to HTTP 429 throttling or slow network timeouts?",
+      "relevant_chunks": ["embeddings_pgvector:2"]
+    },
+    {
+      "id": "Q33",
+      "category": "exact_lexical",
+      "question": "How does ix_document_chunks_search_vector_gin participate in Reciprocal Rank Fusion?",
+      "relevant_chunks": ["hybrid_rag_policy:0"]
+    },
+    {
+      "id": "Q34",
+      "category": "semantic",
+      "question": "How are malicious commands hidden inside PDF documentation neutralized before answer generation?",
+      "relevant_chunks": ["hybrid_rag_policy:1"]
+    },
+    {
+      "id": "Q35",
+      "category": "semantic",
+      "question": "What happens in the RAG pipeline when no indexed passages pass similarity or keyword thresholds?",
+      "relevant_chunks": ["hybrid_rag_policy:2"]
+    },
+    {
+      "id": "Q36",
+      "category": "mixed",
+      "question": "Explain the mathematical formula used to combine vector rankings and full-text rankings in DevDesk.",
+      "relevant_chunks": ["hybrid_rag_policy:0"]
+    }
+  ]
+}

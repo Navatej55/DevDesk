@@ -17,6 +17,7 @@ import { IssueTypeBadge } from "@/components/issues/issue-type-badge";
 import { PriorityIndicator } from "@/components/issues/priority-indicator";
 import { StatusBadge } from "@/components/issues/status-badge";
 import { AppShell } from "@/components/layout/app-shell";
+import { IssueDetailSkeleton } from "@/components/layout/route-loading-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -164,7 +165,10 @@ function IssueDetailContent() {
   };
 
   return (
-    <AppShell breadcrumb={issue ? issue.issue_key : "Issue"}>
+    <AppShell
+      breadcrumb={issue ? issue.issue_key : "Issue"}
+      loadingFallback={<IssueDetailSkeleton />}
+    >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <nav
@@ -376,10 +380,7 @@ export default function IssueDetailPage() {
     <Suspense
       fallback={
         <AppShell breadcrumb="Issue">
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-            <Skeleton className="h-64 w-full rounded-lg" />
-            <Skeleton className="h-80 w-full rounded-lg" />
-          </div>
+          <IssueDetailSkeleton />
         </AppShell>
       }
     >

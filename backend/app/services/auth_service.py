@@ -186,7 +186,10 @@ class AuthService:
                 detail="Refresh token missing.",
             )
 
-        record = await self.refresh_repo.get_by_hash(hash_token(raw_refresh_token))
+        record = await self.refresh_repo.get_by_hash(
+            hash_token(raw_refresh_token),
+            for_update=True,
+        )
         if record is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,

@@ -11,7 +11,13 @@ import {
 } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+export function AuthGuard({
+  children,
+  fallback,
+}: {
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+}) {
   const router = useRouter();
   const { token, hasHydrated, sessionChecked, setUser, clearSession } =
     useAuthStore();
@@ -51,12 +57,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [error, clearSession, router]);
 
   if (!hasHydrated || !sessionChecked || !token || (isLoading && !data)) {
+    if (fallback) {
+      return <>{fallback}</>;
+    }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="w-full max-w-md space-y-3">
-          <div className="h-5 w-36 animate-pulse rounded bg-muted" />
-          <div className="h-24 w-full animate-pulse rounded-lg border bg-card" />
-        </div>
+      <div className="space-y-4">
+        <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+        <div className="h-64 w-full animate-pulse rounded-lg border bg-card" />
       </div>
     );
   }

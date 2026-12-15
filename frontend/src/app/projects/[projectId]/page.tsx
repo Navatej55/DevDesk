@@ -19,6 +19,10 @@ import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate"
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueFiltersBar } from "@/components/issues/issue-filters-bar";
 import { AppShell } from "@/components/layout/app-shell";
+import {
+  ProjectDetailBodySkeleton,
+  ProjectDetailSkeleton,
+} from "@/components/layout/route-loading-skeleton";
 import { KanbanBoard } from "@/components/projects/kanban-board";
 import {
   DeleteProjectDialog,
@@ -35,7 +39,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
 import { projectsApi } from "@/lib/api/projects";
@@ -297,7 +300,10 @@ function ProjectDetailContent() {
   };
 
   return (
-    <AppShell breadcrumb={project ? `${project.key} — ${project.name}` : "Project"}>
+    <AppShell
+      breadcrumb={project ? `${project.key} — ${project.name}` : "Project"}
+      loadingFallback={<ProjectDetailSkeleton />}
+    >
       <div className="space-y-5">
         <div>
           <Link
@@ -310,10 +316,7 @@ function ProjectDetailContent() {
         </div>
 
         {projectQuery.isLoading ? (
-          <div className="space-y-3 border-b pb-5">
-            <Skeleton className="h-7 w-64" />
-            <Skeleton className="h-4 w-96" />
-          </div>
+          <ProjectDetailBodySkeleton />
         ) : projectQuery.isError || !project ? (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
@@ -580,10 +583,7 @@ export default function ProjectDetailPage() {
     <Suspense
       fallback={
         <AppShell breadcrumb="Project">
-          <div className="space-y-4">
-            <Skeleton className="h-7 w-64" />
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </div>
+          <ProjectDetailSkeleton />
         </AppShell>
       }
     >
