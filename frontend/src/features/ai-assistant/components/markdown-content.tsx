@@ -92,9 +92,9 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-md border bg-muted/60 dark:bg-zinc-950/70">
-      <div className="flex items-center justify-between border-b bg-muted/50 px-3 py-1 text-[11px] text-muted-foreground">
-        <span>Code</span>
+    <div className="my-3 overflow-hidden rounded-md border border-border bg-surface-sunken">
+      <div className="flex items-center justify-between border-b border-border bg-muted/50 px-3 py-1 text-[11px] text-muted-foreground">
+        <span className="font-mono">Code</span>
         <Button
           type="button"
           variant="ghost"
@@ -105,7 +105,7 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald-500" />
+              <Check className="h-3 w-3 text-status-done" />
               <span>Copied</span>
             </>
           ) : (
@@ -177,7 +177,7 @@ export function MarkdownContent({ content }: MarkdownContentProps) {
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium underline underline-offset-4 hover:text-primary"
+                className="font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
               >
                 {children}
               </a>

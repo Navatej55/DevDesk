@@ -302,8 +302,34 @@ describe("Knowledge Base listing, filtering, actions, and org isolation", () => 
       expect(screen.queryByText("Broken Scan.pdf")).not.toBeInTheDocument();
     });
 
-    // Clear search and test delete confirmation dialog
+    // Clear search and test status AppSelect filter
     await user.click(screen.getByRole("button", { name: /clear/i }));
+    await user.click(
+      screen.getByRole("combobox", { name: "Filter by processing status" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Failed" }));
+    await waitFor(() => {
+      expect(listSpy).toHaveBeenCalledWith(
+        "test-jwt",
+        "org-1",
+        expect.objectContaining({ status: "failed" }),
+      );
+    });
+    await user.click(screen.getByRole("button", { name: /clear/i }));
+
+    // Open Upload Document modal from header
+    await user.click(screen.getByRole("button", { name: "Upload Document" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Upload Document" }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Upload Document" }),
+      ).not.toBeInTheDocument();
+    });
+
+    // Test delete confirmation dialog
     await user.click(
       screen.getByRole("button", {
         name: "More actions for Auth Architecture.pdf",
@@ -366,26 +392,22 @@ describe("Knowledge Base listing, filtering, actions, and org isolation", () => 
 
   it("updates pending -> processing -> indexed cleanly when refreshed", async () => {
     const user = userEvent.setup();
+    let stage: "pending" | "processing" | "indexed" = "pending";
     const listSpy = vi
       .spyOn(documentsApi, "list")
-      .mockResolvedValueOnce({
-        items: [makeDoc({ id: "doc-live", title: "Live Spec.pdf", status: "pending", chunk_count: 0 })],
+      .mockImplementation(async () => ({
+        items: [
+          makeDoc({
+            id: "doc-live",
+            title: "Live Spec.pdf",
+            status: stage,
+            chunk_count: stage === "indexed" ? 9 : 0,
+          }),
+        ],
         total: 1,
         limit: 20,
         offset: 0,
-      })
-      .mockResolvedValueOnce({
-        items: [makeDoc({ id: "doc-live", title: "Live Spec.pdf", status: "processing", chunk_count: 0 })],
-        total: 1,
-        limit: 20,
-        offset: 0,
-      })
-      .mockResolvedValueOnce({
-        items: [makeDoc({ id: "doc-live", title: "Live Spec.pdf", status: "indexed", chunk_count: 9 })],
-        total: 1,
-        limit: 20,
-        offset: 0,
-      });
+      }));
 
     const { Wrapper } = createWrapper();
     render(<KnowledgeBaseView />, { wrapper: Wrapper });
@@ -395,14 +417,16 @@ describe("Knowledge Base listing, filtering, actions, and org isolation", () => 
       await screen.findByText(/Live status sync active/i),
     ).toBeInTheDocument();
 
+    stage = "processing";
+    const beforeProcessing = listSpy.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => {
-      expect(listSpy).toHaveBeenCalledTimes(2);
+      expect(listSpy.mock.calls.length).toBeGreaterThan(beforeProcessing);
+      expect(screen.getByText("Processing")).toBeInTheDocument();
     });
-    expect(
-      screen.getByText(/Live status sync active/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Live status sync active/i)).toBeInTheDocument();
 
+    stage = "indexed";
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(await screen.findByText("9")).toBeInTheDocument();
     await waitFor(() => {
@@ -410,6 +434,5 @@ describe("Knowledge Base listing, filtering, actions, and org isolation", () => 
         screen.queryByText(/Live status sync active/i),
       ).not.toBeInTheDocument();
     });
-    expect(listSpy).toHaveBeenCalledTimes(3);
   });
 });

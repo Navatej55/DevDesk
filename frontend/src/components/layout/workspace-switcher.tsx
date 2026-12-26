@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronsUpDown, Layers, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { getMonogram } from "@/components/layout/navigation-config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -92,16 +93,24 @@ export function WorkspaceSwitcher() {
           render={
             <Button
               variant="outline"
-              className="h-10 w-full justify-between px-2.5 text-left font-normal"
+              aria-label={`Switch workspace (current: ${activeOrg?.name ?? "none"})`}
+              className="h-11 w-full justify-between px-2 text-left font-normal"
             />
           }
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground">
-              <Layers className="h-3.5 w-3.5" />
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-brand-border bg-brand-soft font-mono text-[11px] font-semibold text-brand">
+              {getMonogram(activeOrg?.name, "WS")}
             </span>
-            <span className="truncate text-sm font-medium">
-              {activeOrg?.name ?? "Select workspace"}
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[13px] font-medium text-foreground">
+                {activeOrg?.name ?? "Select workspace"}
+              </span>
+              {activeOrg?.role ? (
+                <span className="block truncate text-[11px] capitalize text-muted-foreground">
+                  {activeOrg.role} workspace
+                </span>
+              ) : null}
             </span>
           </span>
           <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -116,25 +125,32 @@ export function WorkspaceSwitcher() {
                 <DropdownMenuItem
                   key={org.id}
                   onClick={() => {
-                    setActiveOrgId(org.id);
-                    toast.success(`Switched to ${org.name}`);
+                    if (org.id !== activeOrg?.id) {
+                      setActiveOrgId(org.id);
+                      toast.success(`Switched to ${org.name}`);
+                    }
                   }}
                   className="flex items-center justify-between gap-2"
                 >
                   <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-surface-sunken font-mono text-[10px] font-semibold text-foreground">
+                      {getMonogram(org.name, "WS")}
+                    </span>
+                    <span className="truncate">{org.name}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Badge
+                      variant="secondary"
+                      className="h-4 px-1.5 text-[10px] capitalize"
+                    >
+                      {org.role}
+                    </Badge>
                     <Check
-                      className={`h-3.5 w-3.5 shrink-0 ${
+                      className={`h-3.5 w-3.5 text-brand ${
                         isSelected ? "opacity-100" : "opacity-0"
                       }`}
                     />
-                    <span className="truncate">{org.name}</span>
                   </span>
-                  <Badge
-                    variant="secondary"
-                    className="h-5 px-1.5 text-[10px] capitalize"
-                  >
-                    {org.role}
-                  </Badge>
                 </DropdownMenuItem>
               );
             })}

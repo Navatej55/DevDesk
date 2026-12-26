@@ -13,17 +13,14 @@ import { z } from "zod";
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { IssueCommentsSection } from "@/components/issues/issue-comments-section";
 import { IssuePropertiesPanel } from "@/components/issues/issue-properties-panel";
-import { IssueTypeBadge } from "@/components/issues/issue-type-badge";
-import { PriorityIndicator } from "@/components/issues/priority-indicator";
-import { StatusBadge } from "@/components/issues/status-badge";
-import { AppShell } from "@/components/layout/app-shell";
+import { AppShell, type BreadcrumbSegment } from "@/components/layout/app-shell";
 import { IssueDetailSkeleton } from "@/components/layout/route-loading-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/state-blocks";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
@@ -132,8 +129,7 @@ function IssueDetailContent() {
   const isModerator =
     activeOrg?.role === "owner" || activeOrg?.role === "admin";
   const canDeleteIssue =
-    Boolean(issue) &&
-    (isModerator || issue?.reporter?.id === user?.id);
+    Boolean(issue) && (isModerator || issue?.reporter?.id === user?.id);
 
   const backHref =
     safeFrom ?? (issue ? `/projects/${issue.project.id}` : "/issues");
@@ -141,9 +137,19 @@ function IssueDetailContent() {
     ? "Back to My Issues"
     : safeFrom?.startsWith("/issues")
       ? "Back to All Issues"
-      : issue
-        ? `Back to ${issue.project.key}`
-        : "Back to Issues";
+      : safeFrom === "/"
+        ? "Back to Dashboard"
+        : issue
+          ? `Back to ${issue.project.key}`
+          : "Back to Issues";
+
+  const breadcrumbs: BreadcrumbSegment[] = issue
+    ? [
+        { label: "Projects", href: "/projects" },
+        { label: issue.project.key, href: `/projects/${issue.project.id}` },
+        { label: issue.issue_key },
+      ]
+    : [{ label: "Issues", href: "/issues" }, { label: "Issue" }];
 
   const startEditing = () => {
     if (!issue) return;
@@ -167,58 +173,41 @@ function IssueDetailContent() {
   return (
     <AppShell
       breadcrumb={issue ? issue.issue_key : "Issue"}
+      breadcrumbs={breadcrumbs}
+      contentWidth="wide"
       loadingFallback={<IssueDetailSkeleton />}
     >
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <nav
-            aria-label="Issue breadcrumb"
-            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+        <div>
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Link
-              href={backHref}
-              className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {backLabel}
-            </Link>
-            {issue ? (
-              <>
-                <span>/</span>
-                <Link
-                  href={`/projects/${issue.project.id}`}
-                  className="hover:text-foreground hover:underline"
-                >
-                  {issue.project.key} — {issue.project.name}
-                </Link>
-                <span>/</span>
-                <span className="font-mono font-medium text-foreground">
-                  {issue.issue_key}
-                </span>
-              </>
-            ) : null}
-          </nav>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            {backLabel}
+          </Link>
         </div>
 
         {issueQuery.isLoading ? (
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-            <div className="space-y-4">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_296px]">
+            <div className="space-y-5">
               <Skeleton className="h-8 w-3/4" />
-              <Skeleton className="h-36 w-full rounded-lg" />
-              <Skeleton className="h-48 w-full rounded-lg" />
+              <Skeleton className="h-32 w-full rounded-lg" />
+              <Skeleton className="h-52 w-full rounded-lg" />
             </div>
             <Skeleton className="h-80 w-full rounded-lg" />
           </div>
         ) : issueQuery.isError || !issue || !orgId ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <p className="text-sm font-medium">
-                {issueQuery.error instanceof ApiRequestError &&
-                (issueQuery.error.status === 404 ||
-                  issueQuery.error.status === 403)
-                  ? "Issue not found or inaccessible in this workspace"
-                  : "Unable to load issue details"}
-              </p>
+          <EmptyState
+            title={
+              issueQuery.error instanceof ApiRequestError &&
+              (issueQuery.error.status === 404 ||
+                issueQuery.error.status === 403)
+                ? "Issue not found or inaccessible in this workspace"
+                : "Unable to load issue details"
+            }
+            description="Check your workspace permissions or return to the issue list."
+            action={
               <Button
                 variant="outline"
                 size="sm"
@@ -227,128 +216,130 @@ function IssueDetailContent() {
               >
                 Return to Issues
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-            {/* Main Column */}
-            <div className="min-w-0 space-y-6">
-              <Card>
-                <CardContent className="space-y-4 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="font-mono text-xs font-semibold"
-                      >
-                        {issue.issue_key}
-                      </Badge>
-                      <IssueTypeBadge type={issue.type} />
-                      <StatusBadge status={issue.status} />
-                      <PriorityIndicator priority={issue.priority} />
-                    </div>
-
-                    {!isEditingContent ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={startEditing}
-                      >
-                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                    ) : isDirty ? (
-                      <Badge variant="secondary" className="text-[11px]">
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_296px]">
+            {/* Main Column: Notion/Linear clean editorial surface */}
+            <div className="min-w-0 space-y-8">
+              <section aria-label="Issue content" className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="rounded-md px-2 font-mono text-xs font-semibold"
+                    >
+                      {issue.issue_key}
+                    </Badge>
+                    {isDirty ? (
+                      <Badge variant="warning" className="text-[11px]">
                         Unsaved changes
                       </Badge>
                     ) : null}
                   </div>
 
-                  {isEditingContent ? (
-                    <form
-                      onSubmit={contentForm.handleSubmit((values) =>
-                        updateContentMutation.mutate(values),
-                      )}
-                      className="space-y-4"
-                      noValidate
+                  {!isEditingContent ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={startEditing}
                     >
-                      <div className="space-y-1.5">
-                        <Label htmlFor="edit-issue-title">Title</Label>
-                        <Input
-                          id="edit-issue-title"
-                          disabled={updateContentMutation.isPending}
-                          {...contentForm.register("title")}
-                        />
-                        {contentForm.formState.errors.title ? (
-                          <p className="text-xs text-destructive">
-                            {contentForm.formState.errors.title.message}
-                          </p>
-                        ) : null}
-                      </div>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Button>
+                  ) : null}
+                </div>
 
-                      <div className="space-y-1.5">
-                        <Label htmlFor="edit-issue-description">
-                          Description
-                        </Label>
-                        <Textarea
-                          id="edit-issue-description"
-                          rows={6}
-                          placeholder="Add technical context, reproduction steps, or acceptance criteria..."
-                          disabled={updateContentMutation.isPending}
-                          {...contentForm.register("description")}
-                        />
-                        {contentForm.formState.errors.description ? (
-                          <p className="text-xs text-destructive">
-                            {contentForm.formState.errors.description.message}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={updateContentMutation.isPending}
-                          onClick={handleCancelEdit}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          type="submit"
-                          size="sm"
-                          disabled={updateContentMutation.isPending}
-                        >
-                          {updateContentMutation.isPending ? (
-                            <>
-                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                              Saving...
-                            </>
-                          ) : (
-                            "Save changes"
-                          )}
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="space-y-3">
-                      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-                        {issue.title}
-                      </h1>
-                      {issue.description ? (
-                        <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
-                          {issue.description}
-                        </div>
-                      ) : (
-                        <p className="text-sm italic text-muted-foreground">
-                          No description provided.
+                {isEditingContent ? (
+                  <form
+                    onSubmit={contentForm.handleSubmit((values) =>
+                      updateContentMutation.mutate(values),
+                    )}
+                    className="space-y-4 rounded-lg border border-border bg-card p-5"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-issue-title">Title</Label>
+                      <Input
+                        id="edit-issue-title"
+                        disabled={updateContentMutation.isPending}
+                        aria-invalid={Boolean(contentForm.formState.errors.title)}
+                        className="h-9 text-sm font-medium"
+                        {...contentForm.register("title")}
+                      />
+                      {contentForm.formState.errors.title ? (
+                        <p className="text-xs text-destructive">
+                          {contentForm.formState.errors.title.message}
                         </p>
-                      )}
+                      ) : null}
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-issue-description">
+                        Description
+                      </Label>
+                      <Textarea
+                        id="edit-issue-description"
+                        rows={7}
+                        placeholder="Add technical context, reproduction steps, or acceptance criteria..."
+                        disabled={updateContentMutation.isPending}
+                        {...contentForm.register("description")}
+                      />
+                      {contentForm.formState.errors.description ? (
+                        <p className="text-xs text-destructive">
+                          {contentForm.formState.errors.description.message}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={updateContentMutation.isPending}
+                        onClick={handleCancelEdit}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={updateContentMutation.isPending}
+                      >
+                        {updateContentMutation.isPending ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Saving...
+                          </>
+                        ) : (
+                          "Save changes"
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-3 border-b border-border pb-6">
+                    <h1 className="font-heading text-2xl font-semibold tracking-[-0.025em] text-foreground">
+                      {issue.title}
+                    </h1>
+                    {issue.description ? (
+                      <div className="max-w-3xl whitespace-pre-wrap text-[14px] leading-relaxed text-foreground/90">
+                        {issue.description}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={startEditing}
+                        className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        Add a description...
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
 
               <IssueCommentsSection
                 orgId={orgId}
@@ -357,8 +348,8 @@ function IssueDetailContent() {
               />
             </div>
 
-            {/* Right Properties Panel */}
-            <aside className="space-y-4">
+            {/* Right Properties Sidebar */}
+            <aside className="lg:sticky lg:top-16 lg:self-start">
               <IssuePropertiesPanel
                 issue={issue}
                 orgId={orgId}

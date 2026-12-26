@@ -13,22 +13,22 @@ const PRIORITY_MAP: Record<IssuePriority, PriorityConfig> = {
   low: {
     label: "Low",
     icon: ArrowDown,
-    className: "text-muted-foreground",
+    className: "text-priority-low",
   },
   medium: {
     label: "Medium",
     icon: Minus,
-    className: "text-foreground/80",
+    className: "text-priority-medium",
   },
   high: {
     label: "High",
     icon: SignalHigh,
-    className: "text-amber-600 dark:text-amber-400",
+    className: "text-priority-high",
   },
   urgent: {
     label: "Urgent",
     icon: AlertOctagon,
-    className: "text-destructive",
+    className: "text-priority-urgent",
   },
 };
 

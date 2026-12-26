@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useMemo } from "react";
 import { Search, X } from "lucide-react";
 
 import {
@@ -7,6 +8,7 @@ import {
   ISSUE_STATUS_OPTIONS,
   ISSUE_TYPE_OPTIONS,
 } from "@/components/issues/issue-constants";
+import { AppSelect, type AppSelectOption } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
@@ -35,6 +37,7 @@ export function IssueFiltersBar({
   showProjectFilter = false,
   showAssigneeFilter = true,
 }: IssueFiltersBarProps) {
+  const uid = useId();
   const hasActiveFilters = Boolean(
     filters.q ||
       filters.status ||
@@ -42,6 +45,66 @@ export function IssueFiltersBar({
       filters.type ||
       (showProjectFilter && filters.project_id) ||
       (showAssigneeFilter && filters.assignee_id),
+  );
+
+  const projectOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All projects" },
+      ...(projects ?? []).map((proj) => ({
+        value: proj.id,
+        label: `${proj.key} — ${proj.name}`,
+      })),
+    ],
+    [projects],
+  );
+
+  const statusOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All statuses" },
+      ...ISSUE_STATUS_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        dotColor: opt.dotColor,
+      })),
+    ],
+    [],
+  );
+
+  const priorityOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All priorities" },
+      ...ISSUE_PRIORITY_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        icon: opt.icon,
+        iconClassName: opt.iconClassName,
+      })),
+    ],
+    [],
+  );
+
+  const typeOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All types" },
+      ...ISSUE_TYPE_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        icon: opt.icon,
+        iconClassName: opt.iconClassName,
+      })),
+    ],
+    [],
+  );
+
+  const assigneeOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All assignees" },
+      ...(members ?? []).map((member) => ({
+        value: member.user_id,
+        label: member.full_name,
+      })),
+    ],
+    [members],
   );
 
   const handleClear = () => {
@@ -61,14 +124,15 @@ export function IssueFiltersBar({
     <div
       role="search"
       aria-label="Filter issues"
-      className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
+      className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between"
     >
-      <div className="relative flex-1 lg:max-w-xs">
+      <div className="relative flex-1 xl:max-w-xs">
         <Search
           className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
+          id={`${uid}-search`}
           type="search"
           aria-label="Search issues by title or description"
           placeholder="Search issues..."
@@ -80,113 +144,84 @@ export function IssueFiltersBar({
               offset: 0,
             })
           }
-          className="h-8 pl-8 text-sm"
+          className="h-8 pl-8 text-[13px]"
         />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {showProjectFilter && projects ? (
-          <select
-            aria-label="Filter by project"
+          <AppSelect
+            id={`${uid}-project`}
+            ariaLabel="Filter by project"
             value={filters.project_id ?? ""}
-            onChange={(e) =>
+            onValueChange={(next) =>
               onChange({
                 ...filters,
-                project_id: e.target.value || undefined,
+                project_id: next || undefined,
                 offset: 0,
               })
             }
-            className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-          >
-            <option value="">All projects</option>
-            {projects.map((proj) => (
-              <option key={proj.id} value={proj.id}>
-                {proj.key} — {proj.name}
-              </option>
-            ))}
-          </select>
+            options={projectOptions}
+          />
         ) : null}
 
-        <select
-          aria-label="Filter by status"
+        <AppSelect
+          id={`${uid}-status`}
+          ariaLabel="Filter by status"
           value={filters.status ?? ""}
-          onChange={(e) =>
+          onValueChange={(next) =>
             onChange({
               ...filters,
-              status: (e.target.value as IssueStatus) || undefined,
+              status: (next as IssueStatus) || undefined,
               offset: 0,
             })
           }
-          className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-        >
-          <option value="">All statuses</option>
-          {ISSUE_STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={statusOptions}
+        />
 
-        <select
-          aria-label="Filter by priority"
+        <AppSelect
+          id={`${uid}-priority`}
+          ariaLabel="Filter by priority"
           value={filters.priority ?? ""}
-          onChange={(e) =>
+          onValueChange={(next) =>
             onChange({
               ...filters,
-              priority: (e.target.value as IssuePriority) || undefined,
+              priority: (next as IssuePriority) || undefined,
               offset: 0,
             })
           }
-          className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-        >
-          <option value="">All priorities</option>
-          {ISSUE_PRIORITY_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={priorityOptions}
+        />
 
-        <select
-          aria-label="Filter by type"
+        <AppSelect
+          id={`${uid}-type`}
+          ariaLabel="Filter by type"
           value={filters.type ?? ""}
-          onChange={(e) =>
+          onValueChange={(next) =>
             onChange({
               ...filters,
-              type: (e.target.value as IssueType) || undefined,
+              type: (next as IssueType) || undefined,
               offset: 0,
             })
           }
-          className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-        >
-          <option value="">All types</option>
-          {ISSUE_TYPE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          options={typeOptions}
+        />
 
         {showAssigneeFilter && members ? (
-          <select
-            aria-label="Filter by assignee"
+          <AppSelect
+            id={`${uid}-assignee`}
+            ariaLabel="Filter by assignee"
             value={filters.assignee_id ?? ""}
-            onChange={(e) =>
+            onValueChange={(next) =>
               onChange({
                 ...filters,
-                assignee_id: e.target.value || undefined,
+                assignee_id: next || undefined,
                 offset: 0,
               })
             }
-            className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-          >
-            <option value="">All assignees</option>
-            {members.map((member) => (
-              <option key={member.user_id} value={member.user_id}>
-                {member.full_name}
-              </option>
-            ))}
-          </select>
+            options={assigneeOptions}
+            align="end"
+          />
         ) : null}
 
         {hasActiveFilters ? (
@@ -197,7 +232,7 @@ export function IssueFiltersBar({
             onClick={handleClear}
             className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
-            <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </Button>
         ) : null}

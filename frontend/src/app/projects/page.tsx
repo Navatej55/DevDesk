@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
   FolderKanban,
   MoreHorizontal,
   Pencil,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
+import { formatShortDate } from "@/components/issues/issue-constants";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProjectDirectoryRowsSkeleton } from "@/components/layout/route-loading-skeleton";
@@ -20,9 +22,10 @@ import {
   DeleteProjectDialog,
   ProjectFormDialog,
 } from "@/components/projects/project-dialogs";
+import { AppSelect } from "@/components/ui/app-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { DataTableShell, PaginationBar } from "@/components/ui/data-table-shell";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { EmptyState, ErrorBanner } from "@/components/ui/state-blocks";
 import { projectsApi } from "@/lib/api/projects";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
@@ -38,7 +42,19 @@ import type { Project } from "@/types/api";
 
 type ProjectSortOption = "newest" | "name" | "open_issues";
 
+const PROJECTS_PAGE_SIZE = 20;
+
+const PROJECT_SORT_OPTIONS: ReadonlyArray<{
+  value: ProjectSortOption;
+  label: string;
+}> = [
+  { value: "newest", label: "Newest first" },
+  { value: "name", label: "Name (A–Z)" },
+  { value: "open_issues", label: "Most open issues" },
+];
+
 export default function ProjectsPage() {
+  const uid = useId();
   const { token, user, activeOrgId } = useAuthStore();
   const organizations = user?.organizations ?? [];
   const activeOrg =
@@ -49,6 +65,7 @@ export default function ProjectsPage() {
 
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<ProjectSortOption>("newest");
+  const [offset, setOffset] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [deletingProject, setDeletingProject] = useState<Project | null>(null);
@@ -81,6 +98,13 @@ export default function ProjectsPage() {
     });
   }, [projectsQuery.data, search, sortBy]);
 
+  const safeOffset =
+    offset >= filteredProjects.length ? 0 : offset;
+  const visibleProjects = filteredProjects.slice(
+    safeOffset,
+    safeOffset + PROJECTS_PAGE_SIZE,
+  );
+
   if (user && organizations.length === 0) {
     return (
       <AppShell breadcrumb="Get Started">
@@ -90,8 +114,8 @@ export default function ProjectsPage() {
   }
 
   return (
-    <AppShell breadcrumb="Projects">
-      <div className="space-y-6">
+    <AppShell breadcrumb="Projects" contentWidth="wide">
+      <div className="space-y-5">
         <PageHeader
           title="Projects"
           description={
@@ -108,7 +132,7 @@ export default function ProjectsPage() {
                   setFormOpen(true);
                 }}
               >
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 New Project
               </Button>
             ) : undefined
@@ -123,29 +147,32 @@ export default function ProjectsPage() {
                 aria-hidden="true"
               />
               <Input
+                id={`${uid}-search`}
                 type="search"
                 aria-label="Search projects by name or key"
                 placeholder="Search by name or key..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-8 pl-8 text-sm"
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setOffset(0);
+                }}
+                className="h-8 pl-8 text-[13px]"
               />
             </div>
 
             <div className="flex items-center gap-2">
-              <label htmlFor="project-sort" className="text-xs text-muted-foreground">
-                Sort
-              </label>
-              <select
-                id="project-sort"
+              <AppSelect<ProjectSortOption>
+                id={`${uid}-sort`}
+                ariaLabel="Sort projects"
+                prefix="Sort:"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as ProjectSortOption)}
-                className="h-8 rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none"
-              >
-                <option value="newest">Newest first</option>
-                <option value="name">Name (A–Z)</option>
-                <option value="open_issues">Most open issues</option>
-              </select>
+                onValueChange={(next) => {
+                  setSortBy(next);
+                  setOffset(0);
+                }}
+                options={PROJECT_SORT_OPTIONS}
+                align="end"
+              />
             </div>
           </div>
         ) : null}
@@ -153,36 +180,22 @@ export default function ProjectsPage() {
         {projectsQuery.isLoading ? (
           <ProjectDirectoryRowsSkeleton />
         ) : projectsQuery.isError ? (
-          <Card className="border-destructive/40">
-            <CardContent className="flex flex-col items-start justify-between gap-3 py-6 sm:flex-row sm:items-center">
-              <p className="text-sm text-destructive">
-                Unable to load projects. Please check your connection and try
-                again.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void projectsQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </CardContent>
-          </Card>
+          <ErrorBanner
+            title="Unable to load projects"
+            message="Please check your connection and try again."
+            onRetry={() => void projectsQuery.refetch()}
+          />
         ) : (projectsQuery.data?.length ?? 0) === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg border bg-muted/50">
-                <FolderKanban className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">No projects yet</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  {canManageProjects
-                    ? "Create your first project to start tracking tasks, bugs, and technical workflows."
-                    : "Ask a workspace owner or admin to create a project."}
-                </p>
-              </div>
-              {canManageProjects ? (
+          <EmptyState
+            icon={FolderKanban}
+            title="No projects yet"
+            description={
+              canManageProjects
+                ? "Create your first project to start tracking tasks, bugs, and technical workflows."
+                : "Ask a workspace owner or admin to create a project."
+            }
+            action={
+              canManageProjects ? (
                 <Button
                   size="sm"
                   onClick={() => {
@@ -190,133 +203,181 @@ export default function ProjectsPage() {
                     setFormOpen(true);
                   }}
                 >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Create project
                 </Button>
-              ) : null}
-            </CardContent>
-          </Card>
+              ) : undefined
+            }
+          />
         ) : filteredProjects.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <p className="text-sm font-medium">
-                No projects match &ldquo;{search}&rdquo;
-              </p>
+          <EmptyState
+            compact
+            icon={Search}
+            title={`No projects match "${search}"`}
+            description="Try a different project name or key."
+            action={
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                onClick={() => setSearch("")}
+                onClick={() => {
+                  setSearch("");
+                  setOffset(0);
+                }}
               >
                 Clear search
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         ) : (
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <div className="hidden grid-cols-12 border-b bg-muted/40 px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
-              <div className="col-span-6">Project</div>
-              <div className="col-span-2 text-right">Open</div>
-              <div className="col-span-2 text-right">Total</div>
-              <div className="col-span-2 text-right">Actions</div>
-            </div>
-
-            <div className="divide-y">
-              {filteredProjects.map((project) => (
-                <div
-                  key={project.id}
-                  className="grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 md:grid-cols-12"
-                >
-                  <div className="min-w-0 md:col-span-6">
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="group flex items-center gap-2.5 focus:outline-none"
-                    >
-                      <Badge
-                        variant="outline"
-                        className="shrink-0 font-mono text-[11px] font-semibold"
+          <DataTableShell
+            footer={
+              <PaginationBar
+                total={filteredProjects.length}
+                limit={PROJECTS_PAGE_SIZE}
+                offset={safeOffset}
+                itemLabel={filteredProjects.length === 1 ? "project" : "projects"}
+                onPageChange={setOffset}
+              />
+            }
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-border bg-surface-sunken/55 text-xs font-medium text-muted-foreground">
+                    <th className="px-4 py-2.5 font-medium">Project</th>
+                    <th className="px-4 py-2.5 font-medium">Progress</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Open</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Total</th>
+                    <th className="hidden px-4 py-2.5 text-right font-medium lg:table-cell">
+                      Created
+                    </th>
+                    <th className="px-4 py-2.5 text-right font-medium">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {visibleProjects.map((project) => {
+                    const done = project.issue_count - project.open_issue_count;
+                    const pct =
+                      project.issue_count > 0
+                        ? Math.round((done / project.issue_count) * 100)
+                        : 0;
+                    return (
+                      <tr
+                        key={project.id}
+                        className="group transition-colors hover:bg-accent/40"
                       >
-                        {project.key}
-                      </Badge>
-                      <span className="truncate text-sm font-medium group-hover:underline">
-                        {project.name}
-                      </span>
-                    </Link>
-                    {project.description ? (
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                        {project.description}
-                      </p>
-                    ) : null}
-                  </div>
+                        <td className="max-w-sm px-4 py-3">
+                          <Link
+                            href={`/projects/${project.id}`}
+                            className="block min-w-0 focus-visible:outline-none"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <Badge
+                                variant="outline"
+                                className="shrink-0 rounded-md px-1.5 font-mono text-[11px] font-semibold"
+                              >
+                                {project.key}
+                              </Badge>
+                              <span className="truncate font-medium text-foreground group-hover:text-brand group-hover:underline">
+                                {project.name}
+                              </span>
+                            </div>
+                            {project.description ? (
+                              <p className="mt-1 truncate text-xs text-muted-foreground">
+                                {project.description}
+                              </p>
+                            ) : null}
+                          </Link>
+                        </td>
 
-                  <div className="flex items-center justify-between text-xs md:col-span-4 md:grid md:grid-cols-2 md:text-right">
-                    <span className="text-muted-foreground md:hidden">
-                      Issues
-                    </span>
-                    <div className="flex items-center gap-3 md:contents">
-                      <span className="font-medium tabular-nums">
-                        {project.open_issue_count}{" "}
-                        <span className="text-muted-foreground md:hidden">
-                          open
-                        </span>
-                      </span>
-                      <span className="text-muted-foreground tabular-nums">
-                        {project.issue_count}{" "}
-                        <span className="md:hidden">total</span>
-                      </span>
-                    </div>
-                  </div>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-1.5 w-20 overflow-hidden rounded-full bg-foreground/10">
+                              <div
+                                className="h-full rounded-full bg-status-done transition-[width] duration-300"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {pct}%
+                            </span>
+                          </div>
+                        </td>
 
-                  <div className="flex items-center justify-end gap-1.5 md:col-span-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      nativeButton={false}
-                      render={<Link href={`/projects/${project.id}`} />}
-                      className="h-7 px-2 text-xs"
-                    >
-                      Open
-                    </Button>
+                        <td className="px-4 py-3 text-right font-medium text-foreground tabular-nums">
+                          {project.open_issue_count}
+                        </td>
 
-                    {canManageProjects ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
+                        <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                          {project.issue_count}
+                        </td>
+
+                        <td className="hidden px-4 py-3 text-right text-xs text-muted-foreground tabular-nums lg:table-cell">
+                          {formatShortDate(project.created_at)}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
-                              size="icon"
-                              aria-label={`Actions for ${project.name}`}
-                              className="h-7 w-7 text-muted-foreground"
-                            />
-                          }
-                        >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setEditingProject(project);
-                              setFormOpen(true);
-                            }}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            <span>Edit project</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => setDeletingProject(project)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>Delete project</span>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
+                              size="sm"
+                              nativeButton={false}
+                              render={<Link href={`/projects/${project.id}`} />}
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            >
+                              Open
+                              <ArrowRight
+                                className="h-3 w-3"
+                                aria-hidden="true"
+                              />
+                            </Button>
+
+                            {canManageProjects ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={`Actions for ${project.name}`}
+                                      className="text-muted-foreground hover:text-foreground"
+                                    />
+                                  }
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setEditingProject(project);
+                                      setFormOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    <span>Edit project</span>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    variant="destructive"
+                                    onClick={() => setDeletingProject(project)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Delete project</span>
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
+          </DataTableShell>
         )}
       </div>
 

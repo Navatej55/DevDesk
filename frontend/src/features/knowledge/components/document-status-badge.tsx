@@ -23,26 +23,26 @@ const STATUS_META: Record<
     label: "Pending",
     icon: Clock,
     badgeClass:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+      "border-status-progress-border bg-status-progress-soft text-status-progress",
   },
   processing: {
     label: "Processing",
     icon: Loader2,
     badgeClass:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+      "border-status-review-border bg-status-review-soft text-status-review",
     iconClass: "animate-spin",
   },
   indexed: {
     label: "Indexed",
     icon: CheckCircle2,
     badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+      "border-status-done-border bg-status-done-soft text-status-done",
   },
   failed: {
     label: "Failed",
     icon: AlertCircle,
     badgeClass:
-      "border-destructive/40 bg-destructive/10 text-destructive",
+      "border-priority-urgent-border bg-priority-urgent-soft text-priority-urgent",
   },
 };
 

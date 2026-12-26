@@ -31,7 +31,6 @@ import {
 import { ProjectIssueList } from "@/components/projects/project-issue-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +38,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { EmptyState, ErrorBanner } from "@/components/ui/state-blocks";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
 import { projectsApi } from "@/lib/api/projects";
@@ -228,9 +229,6 @@ function ProjectDetailContent() {
             queryKey: queryKeys.issues.root(orgId),
           }),
           queryClient.invalidateQueries({
-            queryKey: queryKeys.projects.detail(orgId, projectId),
-          }),
-          queryClient.invalidateQueries({
             queryKey: queryKeys.projects.all(orgId),
           }),
         ]);
@@ -301,7 +299,12 @@ function ProjectDetailContent() {
 
   return (
     <AppShell
-      breadcrumb={project ? `${project.key} — ${project.name}` : "Project"}
+      breadcrumb={project ? project.key : "Project"}
+      breadcrumbs={[
+        { label: "Projects", href: "/projects" },
+        { label: project ? `${project.key} — ${project.name}` : "Project" },
+      ]}
+      contentWidth="wide"
       loadingFallback={<ProjectDetailSkeleton />}
     >
       <div className="space-y-5">
@@ -310,7 +313,7 @@ function ProjectDetailContent() {
             href="/projects"
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Projects
           </Link>
         </div>
@@ -318,14 +321,15 @@ function ProjectDetailContent() {
         {projectQuery.isLoading ? (
           <ProjectDetailBodySkeleton />
         ) : projectQuery.isError || !project ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <p className="text-sm font-medium">
-                {projectQuery.error instanceof ApiRequestError &&
-                projectQuery.error.status === 404
-                  ? "Project not found in this workspace"
-                  : "Unable to load project"}
-              </p>
+          <EmptyState
+            title={
+              projectQuery.error instanceof ApiRequestError &&
+              projectQuery.error.status === 404
+                ? "Project not found in this workspace"
+                : "Unable to load project"
+            }
+            description="Check your workspace access or return to the projects directory."
+            action={
               <Button
                 variant="outline"
                 size="sm"
@@ -334,88 +338,81 @@ function ProjectDetailContent() {
               >
                 Return to Projects
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         ) : (
           <>
-            <div className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-2">
+            <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Badge
                     variant="outline"
-                    className="font-mono text-xs font-semibold"
+                    className="rounded-md px-2 font-mono text-xs font-semibold"
                   >
                     {project.key}
                   </Badge>
-                  <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                  <h1 className="font-heading text-xl font-semibold tracking-[-0.02em] text-foreground">
                     {project.name}
                   </h1>
                 </div>
                 {project.description ? (
-                  <p className="max-w-2xl text-sm text-muted-foreground">
+                  <p className="max-w-2xl text-[13px] text-muted-foreground">
                     {project.description}
                   </p>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  <span className="tabular-nums">
-                    <strong className="font-medium text-foreground">
-                      {project.open_issue_count}
-                    </strong>{" "}
-                    open
-                  </span>
-                  <span>·</span>
-                  <span className="tabular-nums">
-                    <strong className="font-medium text-foreground">
-                      {project.issue_count}
-                    </strong>{" "}
-                    total issues
-                  </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-0.5 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 tabular-nums">
+                    <span>
+                      <strong className="font-medium text-foreground">
+                        {project.open_issue_count}
+                      </strong>{" "}
+                      open
+                    </span>
+                    <span className="text-border" aria-hidden="true">·</span>
+                    <span>
+                      <strong className="font-medium text-foreground">
+                        {doneCount}
+                      </strong>{" "}
+                      completed
+                    </span>
+                    <span className="text-border" aria-hidden="true">·</span>
+                    <span>
+                      <strong className="font-medium text-foreground">
+                        {project.issue_count}
+                      </strong>{" "}
+                      total
+                    </span>
+                  </div>
                   {project.issue_count > 0 ? (
-                    <>
-                      <span>·</span>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full bg-emerald-500 transition-all"
-                            style={{ width: `${completionPct}%` }}
-                          />
-                        </div>
-                        <span className="tabular-nums">{completionPct}% done</span>
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/10">
+                        <div
+                          className="h-full rounded-full bg-status-done transition-[width] duration-300"
+                          style={{ width: `${completionPct}%` }}
+                        />
                       </div>
-                    </>
+                      <span className="tabular-nums">{completionPct}% done</span>
+                    </div>
                   ) : null}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div
-                  role="group"
-                  aria-label="Switch issue view"
-                  className="inline-flex rounded-md border bg-muted/40 p-0.5"
-                >
-                  <Button
-                    type="button"
-                    variant={viewMode === "kanban" ? "secondary" : "ghost"}
-                    size="sm"
-                    onClick={() =>
-                      updateUrlParams({ view: "kanban", offset: undefined })
-                    }
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    <Columns3 className="mr-1.5 h-3.5 w-3.5" />
-                    Kanban
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={viewMode === "list" ? "secondary" : "ghost"}
-                    size="sm"
-                    onClick={() => updateUrlParams({ view: "list" })}
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    <List className="mr-1.5 h-3.5 w-3.5" />
-                    List
-                  </Button>
-                </div>
+                <SegmentedControl<ViewMode>
+                  ariaLabel="Switch issue view"
+                  value={viewMode}
+                  onValueChange={(next) =>
+                    updateUrlParams({
+                      view: next,
+                      ...(next === "kanban" ? { offset: undefined } : {}),
+                    })
+                  }
+                  options={[
+                    { value: "kanban", label: "Kanban", icon: Columns3 },
+                    { value: "list", label: "List", icon: List },
+                  ]}
+                  size="md"
+                />
 
                 <Button
                   size="sm"
@@ -424,7 +421,7 @@ function ProjectDetailContent() {
                     setCreateIssueOpen(true);
                   }}
                 >
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   New Issue
                 </Button>
 
@@ -436,7 +433,6 @@ function ProjectDetailContent() {
                           variant="outline"
                           size="icon"
                           aria-label="Project actions"
-                          className="h-8 w-8"
                         />
                       }
                     >
@@ -472,20 +468,11 @@ function ProjectDetailContent() {
             />
 
             {issuesQuery.isError ? (
-              <Card className="border-destructive/40">
-                <CardContent className="flex items-center justify-between py-6">
-                  <p className="text-sm text-destructive">
-                    Failed to load project issues.
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void issuesQuery.refetch()}
-                  >
-                    Retry
-                  </Button>
-                </CardContent>
-              </Card>
+              <ErrorBanner
+                title="Failed to load project issues"
+                message="Please try again to refresh this board."
+                onRetry={() => void issuesQuery.refetch()}
+              />
             ) : viewMode === "kanban" ? (
               <div className="space-y-3">
                 {issuesQuery.data && issuesQuery.data.total > KANBAN_LIMIT ? (

@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     "Multi-tenant engineering project management and RAG knowledge assistant platform.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("devdesk-theme");if(!raw)return;var parsed=JSON.parse(raw);var mode=parsed&&parsed.state&&parsed.state.theme;document.documentElement.classList.toggle("dark",mode!=="light");}catch(_){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -26,6 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full font-sans">
         <AppProviders>{children}</AppProviders>
       </body>

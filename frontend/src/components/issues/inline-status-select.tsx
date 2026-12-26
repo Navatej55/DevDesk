@@ -42,8 +42,11 @@ export function InlineStatusSelect({
           />
         }
       >
-        <StatusBadge status={status} className="pr-1.5">
-          <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
+        <StatusBadge
+          status={status}
+          className="min-w-[114px] justify-between pr-1.5"
+        >
+          <ChevronDown className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
         </StatusBadge>
       </DropdownMenuTrigger>
 

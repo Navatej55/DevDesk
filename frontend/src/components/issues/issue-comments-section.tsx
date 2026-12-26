@@ -16,8 +16,9 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { formatRelativeTime } from "@/components/issues/issue-constants";
+import { getMonogram } from "@/components/layout/navigation-config";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorBanner } from "@/components/ui/state-blocks";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiRequestError } from "@/lib/api-client";
 import { commentsApi } from "@/lib/api/comments";
@@ -50,15 +52,6 @@ interface IssueCommentsSectionProps {
   orgId: string;
   issueId: string;
   isModerator: boolean;
-}
-
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 }
 
 export function IssueCommentsSection({
@@ -172,107 +165,104 @@ export function IssueCommentsSection({
 
   return (
     <>
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <MessageSquare className="h-4 w-4 text-muted-foreground" />
-            <span>Comments</span>
-            <span className="text-xs font-normal text-muted-foreground tabular-nums">
-              ({total})
-            </span>
-          </CardTitle>
-        </CardHeader>
+      <section aria-label="Activity and comments" className="space-y-5">
+        <div className="flex items-center gap-2">
+          <MessageSquare
+            className="h-4 w-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">
+            Activity
+          </h2>
+          <span className="rounded-full bg-surface-sunken px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums">
+            {total}
+          </span>
+        </div>
 
-        <CardContent className="space-y-5">
-          {commentsQuery.isLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
-          ) : commentsQuery.isError ? (
-            <div className="flex items-center justify-between rounded-md border border-destructive/40 p-3 text-sm text-destructive">
-              <span>Unable to load comments.</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void commentsQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : comments.length === 0 ? (
-            <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-              No comments yet. Start the discussion below.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {comments.map((comment) => {
-                const isAuthor = comment.author?.id === user?.id;
-                const canModify = isAuthor || isModerator;
-                const isEdited =
-                  new Date(comment.updated_at).getTime() -
-                    new Date(comment.created_at).getTime() >
-                  2000;
-                const isEditingThis = editingComment?.id === comment.id;
+        {commentsQuery.isLoading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-20 w-full rounded-lg" />
+            <Skeleton className="h-20 w-full rounded-lg" />
+          </div>
+        ) : commentsQuery.isError ? (
+          <ErrorBanner
+            message="Unable to load comments."
+            onRetry={() => void commentsQuery.refetch()}
+          />
+        ) : comments.length === 0 ? (
+          <EmptyState
+            compact
+            icon={MessageSquare}
+            title="No comments yet"
+            description="Share updates, implementation notes, or review feedback below."
+          />
+        ) : (
+          <div className="relative space-y-3 before:absolute before:top-3 before:bottom-3 before:left-3 before:w-px before:bg-border">
+            {comments.map((comment) => {
+              const isAuthor = comment.author?.id === user?.id;
+              const canModify = isAuthor || isModerator;
+              const isEdited =
+                new Date(comment.updated_at).getTime() -
+                  new Date(comment.created_at).getTime() >
+                2000;
+              const isEditingThis = editingComment?.id === comment.id;
 
-                return (
-                  <div
-                    key={comment.id}
-                    className="rounded-lg border bg-muted/15 p-3.5"
-                  >
+              return (
+                <div key={comment.id} className="relative flex gap-3">
+                  <span className="relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-[10px] font-semibold text-secondary-foreground ring-4 ring-background">
+                    {comment.author
+                      ? getMonogram(comment.author.full_name, "?")
+                      : "?"}
+                  </span>
+
+                  <div className="min-w-0 flex-1 rounded-lg border border-border bg-card p-3.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground">
-                          {comment.author
-                            ? getInitials(comment.author.full_name)
-                            : "?"}
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="font-medium text-foreground">
+                          {comment.author?.full_name ?? "Deleted user"}
                         </span>
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                          <span className="font-medium text-foreground">
-                            {comment.author?.full_name ?? "Deleted user"}
-                          </span>
-                          <span className="text-muted-foreground">·</span>
-                          <time
-                            dateTime={comment.created_at}
-                            className="text-muted-foreground"
+                        <span className="text-muted-foreground">·</span>
+                        <time
+                          dateTime={comment.created_at}
+                          title={new Date(comment.created_at).toLocaleString()}
+                          className="text-muted-foreground tabular-nums"
+                        >
+                          {formatRelativeTime(comment.created_at)}
+                        </time>
+                        {isEdited ? (
+                          <span
+                            title={`Edited ${new Date(comment.updated_at).toLocaleString()}`}
+                            className="text-[11px] text-muted-foreground"
                           >
-                            {new Date(comment.created_at).toLocaleString()}
-                          </time>
-                          {isEdited ? (
-                            <span
-                              title={`Edited ${new Date(comment.updated_at).toLocaleString()}`}
-                              className="text-[11px] text-muted-foreground"
-                            >
-                              (edited)
-                            </span>
-                          ) : null}
-                        </div>
+                            (edited)
+                          </span>
+                        ) : null}
                       </div>
 
                       {canModify && !isEditingThis ? (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-0.5">
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon"
+                            size="icon-xs"
                             aria-label="Edit comment"
                             onClick={() => {
                               setEditingComment(comment);
                               editForm.reset({ body: comment.body });
                             }}
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3" />
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon"
+                            size="icon-xs"
                             aria-label="Delete comment"
                             onClick={() => setDeletingComment(comment)}
-                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            className="text-muted-foreground hover:text-priority-urgent"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
                       ) : null}
@@ -286,7 +276,7 @@ export function IssueCommentsSection({
                             body: values.body,
                           }),
                         )}
-                        className="mt-3 space-y-2"
+                        className="mt-2.5 space-y-2"
                         noValidate
                       >
                         <Textarea
@@ -320,99 +310,106 @@ export function IssueCommentsSection({
                         </div>
                       </form>
                     ) : (
-                      <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-foreground/95">
+                      <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/95">
                         {comment.body}
                       </p>
                     )}
                   </div>
-                );
-              })}
-
-              {total > COMMENTS_PAGE_SIZE ? (
-                <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
-                  <span>
-                    Showing {offset + 1}–
-                    {Math.min(offset + comments.length, total)} of {total}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={offset === 0}
-                      onClick={() =>
-                        setOffset(Math.max(0, offset - COMMENTS_PAGE_SIZE))
-                      }
-                    >
-                      <ChevronLeft className="mr-1 h-3.5 w-3.5" />
-                      Older
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={offset + COMMENTS_PAGE_SIZE >= total}
-                      onClick={() => setOffset(offset + COMMENTS_PAGE_SIZE)}
-                    >
-                      Newer
-                      <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                    </Button>
-                  </div>
                 </div>
-              ) : null}
-            </div>
-          )}
+              );
+            })}
 
-          {/* New Comment Composer */}
-          <form
-            onSubmit={composerForm.handleSubmit((values) =>
-              createMutation.mutate(values),
-            )}
-            className="space-y-2.5 border-t pt-4"
-            noValidate
-          >
-            <Textarea
-              rows={3}
-              aria-label="Add a comment"
-              placeholder="Write a comment... (Ctrl+Enter to submit)"
-              disabled={createMutation.isPending}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  void composerForm.handleSubmit((values) =>
-                    createMutation.mutate(values),
-                  )();
-                }
-              }}
-              {...composerForm.register("body")}
-            />
-            {composerForm.formState.errors.body ? (
-              <p className="text-xs text-destructive">
-                {composerForm.formState.errors.body.message}
-              </p>
+            {total > COMMENTS_PAGE_SIZE ? (
+              <div className="flex items-center justify-between pt-2 pl-9 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                  Showing {offset + 1}–
+                  {Math.min(offset + comments.length, total)} of {total}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={offset === 0}
+                    onClick={() =>
+                      setOffset(Math.max(0, offset - COMMENTS_PAGE_SIZE))
+                    }
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Older
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={offset + COMMENTS_PAGE_SIZE >= total}
+                    onClick={() => setOffset(offset + COMMENTS_PAGE_SIZE)}
+                  >
+                    Newer
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
             ) : null}
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                size="sm"
-                disabled={createMutation.isPending}
-              >
-                {createMutation.isPending ? (
-                  <>
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                    Posting...
-                  </>
-                ) : (
-                  <>
-                    <Send className="mr-1.5 h-3.5 w-3.5" />
-                    Comment
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+        )}
+
+        {/* New Comment Composer */}
+        <form
+          onSubmit={composerForm.handleSubmit((values) =>
+            createMutation.mutate(values),
+          )}
+          className="rounded-lg border border-border bg-card p-3 space-y-2.5"
+          noValidate
+        >
+          <Textarea
+            rows={3}
+            aria-label="Add a comment"
+            placeholder="Write a comment... (Ctrl+Enter or Cmd+Enter to post)"
+            disabled={createMutation.isPending}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                e.preventDefault();
+                void composerForm.handleSubmit((values) =>
+                  createMutation.mutate(values),
+                )();
+              }
+            }}
+            className="border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-0"
+            {...composerForm.register("body")}
+          />
+          {composerForm.formState.errors.body ? (
+            <p className="px-1 text-xs text-destructive">
+              {composerForm.formState.errors.body.message}
+            </p>
+          ) : null}
+          <div className="flex items-center justify-between border-t border-border pt-2">
+            <span className="text-[11px] text-muted-foreground">
+              <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">
+                Ctrl/⌘+Enter
+              </kbd>{" "}
+              to submit
+            </span>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={createMutation.isPending}
+            >
+              {createMutation.isPending ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Posting...
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" />
+                  Comment
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </section>
 
       <Dialog
         open={Boolean(deletingComment)}

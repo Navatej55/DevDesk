@@ -6,7 +6,9 @@ import {
 } from "@/components/issues/issue-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Issue, IssuePriority, IssueStatus } from "@/types/api";
+import { EmptyState } from "@/components/ui/state-blocks";
+import { cn } from "@/lib/utils";
+import type { Issue } from "@/types/api";
 
 interface IssueDistributionCardProps {
   issues: Issue[];
@@ -14,19 +16,77 @@ interface IssueDistributionCardProps {
   isLoading: boolean;
 }
 
-const STATUS_BAR_COLORS: Record<IssueStatus, string> = {
-  todo: "bg-muted-foreground/50",
-  in_progress: "bg-amber-500",
-  in_review: "bg-blue-500",
-  done: "bg-emerald-500",
-};
+interface SegmentRowProps {
+  title: string;
+  total: number;
+  segments: ReadonlyArray<{
+    key: string;
+    label: string;
+    count: number;
+    pct: number;
+    barClass: string;
+    dotColor: string;
+  }>;
+}
 
-const PRIORITY_BAR_COLORS: Record<IssuePriority, string> = {
-  low: "bg-muted-foreground/45",
-  medium: "bg-sky-500/80",
-  high: "bg-amber-500",
-  urgent: "bg-destructive",
-};
+function SegmentedBreakdown({ title, total, segments }: SegmentRowProps) {
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-foreground">{title}</span>
+        <span className="text-[11px] text-muted-foreground tabular-nums">
+          {total} tracked
+        </span>
+      </div>
+
+      {/* Single stacked horizontal track using semantic tokens */}
+      <div
+        role="img"
+        aria-label={`${title}: ${segments.map((s) => `${s.label} ${s.count}`).join(", ")}`}
+        className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-sunken"
+      >
+        {segments.map((seg) =>
+          seg.count > 0 ? (
+            <div
+              key={seg.key}
+              title={`${seg.label}: ${seg.count} (${seg.pct}%)`}
+              className={cn(
+                "h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full",
+                seg.barClass,
+              )}
+              style={{ width: `${(seg.count / total) * 100}%` }}
+            />
+          ) : null,
+        )}
+      </div>
+
+      {/* Compact legend */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+        {segments.map((seg) => (
+          <div
+            key={seg.key}
+            className="flex items-center justify-between gap-2 text-xs"
+          >
+            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: seg.dotColor }}
+                aria-hidden="true"
+              />
+              <span className="truncate">{seg.label}</span>
+            </span>
+            <span className="shrink-0 font-medium text-foreground tabular-nums">
+              {seg.count}
+              <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                {seg.pct}%
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function IssueDistributionCard({
   issues,
@@ -36,93 +96,66 @@ export function IssueDistributionCard({
   const sampleSize = issues.length;
   const isTruncated = totalCount > sampleSize;
 
+  const statusSegments = ISSUE_STATUS_OPTIONS.map((opt) => {
+    const count = issues.filter((item) => item.status === opt.value).length;
+    return {
+      key: opt.value,
+      label: opt.label,
+      count,
+      pct: sampleSize > 0 ? Math.round((count / sampleSize) * 100) : 0,
+      barClass: opt.barClass,
+      dotColor: opt.dotColor,
+    };
+  });
+
+  const prioritySegments = ISSUE_PRIORITY_OPTIONS.map((opt) => {
+    const count = issues.filter((item) => item.priority === opt.value).length;
+    return {
+      key: opt.value,
+      label: opt.label,
+      count,
+      pct: sampleSize > 0 ? Math.round((count / sampleSize) * 100) : 0,
+      barClass: opt.barClass,
+      dotColor: opt.dotColor,
+    };
+  });
+
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Issue Breakdown</CardTitle>
+      <CardHeader className="pb-2">
+        <CardTitle>Issue Breakdown</CardTitle>
         <CardDescription>
           {isTruncated
-            ? `Status and priority distribution across latest ${sampleSize} of ${totalCount} issues`
-            : "Status and priority distribution across workspace issues"}
+            ? `Across latest ${sampleSize} of ${totalCount} issues`
+            : "Status and priority distribution"}
         </CardDescription>
       </CardHeader>
 
       <CardContent>
         {isLoading ? (
-          <div className="grid gap-6 md:grid-cols-2">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-32 w-full" />
+          <div className="space-y-4">
+            <Skeleton className="h-16 w-full rounded-md" />
+            <Skeleton className="h-16 w-full rounded-md" />
           </div>
         ) : sampleSize === 0 ? (
-          <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-            Create an issue to see status and priority breakdowns.
-          </div>
+          <EmptyState
+            compact
+            title="No issue data yet"
+            description="Create an issue to see status and priority distribution."
+          />
         ) : (
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground">
-                By Status
-              </p>
-              <div className="space-y-2.5">
-                {ISSUE_STATUS_OPTIONS.map((opt) => {
-                  const count = issues.filter(
-                    (item) => item.status === opt.value,
-                  ).length;
-                  const pct = Math.round((count / sampleSize) * 100);
-                  return (
-                    <div key={opt.value} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span>{opt.label}</span>
-                        <span className="font-medium tabular-nums">
-                          {count}{" "}
-                          <span className="text-muted-foreground">
-                            ({pct}%)
-                          </span>
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={`h-full transition-all ${STATUS_BAR_COLORS[opt.value]}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground">
-                By Priority
-              </p>
-              <div className="space-y-2.5">
-                {ISSUE_PRIORITY_OPTIONS.map((opt) => {
-                  const count = issues.filter(
-                    (item) => item.priority === opt.value,
-                  ).length;
-                  const pct = Math.round((count / sampleSize) * 100);
-                  return (
-                    <div key={opt.value} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span>{opt.label}</span>
-                        <span className="font-medium tabular-nums">
-                          {count}{" "}
-                          <span className="text-muted-foreground">
-                            ({pct}%)
-                          </span>
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={`h-full transition-all ${PRIORITY_BAR_COLORS[opt.value]}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+          <div className="space-y-5">
+            <SegmentedBreakdown
+              title="By Status"
+              total={sampleSize}
+              segments={statusSegments}
+            />
+            <div className="border-t border-border pt-4">
+              <SegmentedBreakdown
+                title="By Priority"
+                total={sampleSize}
+                segments={prioritySegments}
+              />
             </div>
           </div>
         )}

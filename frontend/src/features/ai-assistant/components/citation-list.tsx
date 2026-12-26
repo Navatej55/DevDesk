@@ -42,12 +42,12 @@ function CitationRow({
   const pageLabel = formatPageRange(citation.page_number, citation.page_end);
 
   return (
-    <div className="rounded-md border bg-background/80 text-xs">
+    <div className="rounded-md border border-border bg-card text-xs">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-accent/45 focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:outline-none"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {expanded ? (
@@ -55,14 +55,17 @@ function CitationRow({
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="font-mono text-[11px] font-semibold text-foreground">
+          <span className="font-mono text-[11px] font-semibold text-brand">
             [C{refNumber}]
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground tabular-nums">
             Chunk #{citation.chunk_index + 1}
           </span>
           {pageLabel ? (
-            <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal">
+            <Badge
+              variant="outline"
+              className="h-4 rounded-md px-1.5 font-mono text-[10px] font-normal"
+            >
               {pageLabel}
             </Badge>
           ) : null}
@@ -70,7 +73,7 @@ function CitationRow({
             <Badge
               key={src}
               variant="secondary"
-              className="h-4 px-1.5 text-[10px] font-normal capitalize"
+              className="h-4 rounded-md px-1.5 text-[10px] font-normal capitalize"
             >
               {src === "vector" ? "Semantic" : "Keyword"}
             </Badge>
@@ -83,23 +86,17 @@ function CitationRow({
       </button>
 
       {expanded ? (
-        <div className="space-y-2 border-t bg-muted/20 px-3 py-2.5">
-          <p className="leading-relaxed text-foreground/90">
+        <div className="space-y-2 border-t border-border bg-surface-sunken/60 px-3 py-2.5">
+          <blockquote className="border-l-2 border-brand/45 pl-3 leading-relaxed text-foreground/90">
             “{citation.excerpt}”
-          </p>
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="font-mono">
-              RRF score: {citation.score.toFixed(4)}
-            </span>
+          </blockquote>
+          <div className="flex flex-wrap items-center gap-3 pl-3 font-mono text-[11px] text-muted-foreground tabular-nums">
+            <span>RRF score: {citation.score.toFixed(4)}</span>
             {citation.vector_similarity !== null ? (
-              <span className="font-mono">
-                Cosine: {citation.vector_similarity.toFixed(3)}
-              </span>
+              <span>Cosine: {citation.vector_similarity.toFixed(3)}</span>
             ) : null}
             {citation.fts_score !== null ? (
-              <span className="font-mono">
-                FTS rank: {citation.fts_score.toFixed(3)}
-              </span>
+              <span>FTS rank: {citation.fts_score.toFixed(3)}</span>
             ) : null}
           </div>
         </div>
@@ -145,7 +142,7 @@ export function CitationList({ citations }: CitationListProps) {
         {groups.map((group) => (
           <div
             key={group.documentId}
-            className="space-y-1.5 rounded-lg border bg-muted/20 p-2.5"
+            className="space-y-1.5 rounded-lg border border-border bg-surface-sunken/50 p-2.5"
           >
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="flex min-w-0 items-center gap-1.5">
@@ -159,7 +156,7 @@ export function CitationList({ citations }: CitationListProps) {
               </div>
               <Link
                 href={`/knowledge?q=${encodeURIComponent(group.documentTitle)}`}
-                className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-brand hover:underline"
               >
                 <span>Open in Knowledge</span>
                 <ExternalLink className="h-3 w-3" />

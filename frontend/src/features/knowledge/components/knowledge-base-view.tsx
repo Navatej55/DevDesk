@@ -4,18 +4,20 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, BookOpen, Bot, RefreshCw } from "lucide-react";
+import { BookOpen, Bot, RefreshCw, UploadCloud } from "lucide-react";
 
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { KnowledgeBaseSkeleton } from "@/components/layout/route-loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorBanner } from "@/components/ui/state-blocks";
+import { documentsApi } from "@/features/knowledge/api/documents";
 import { DeleteDocumentDialog } from "@/features/knowledge/components/delete-document-dialog";
 import { DocumentFiltersBar } from "@/features/knowledge/components/document-filters-bar";
 import { DocumentMetadataDialog } from "@/features/knowledge/components/document-metadata-dialog";
-import { DocumentUploadCard } from "@/features/knowledge/components/document-upload-card";
+import { DocumentUploadDialog } from "@/features/knowledge/components/document-upload-dialog";
 import { DocumentsTable } from "@/features/knowledge/components/documents-table";
 import {
   hasInFlightDocuments,
@@ -40,6 +42,13 @@ interface WorkspaceKnowledgeContentProps {
   token: string;
 }
 
+const SNAPSHOT_PARAMS: DocumentFilterParams = {
+  limit: 100,
+  offset: 0,
+  sort_by: "created_at",
+  sort_order: "desc",
+};
+
 function WorkspaceKnowledgeContent({
   orgId,
   orgName,
@@ -57,6 +66,7 @@ function WorkspaceKnowledgeContent({
     sort_by: "created_at",
     sort_order: "desc",
   }));
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [inspectingDoc, setInspectingDoc] = useState<DocumentItem | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<DocumentItem | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -69,6 +79,14 @@ function WorkspaceKnowledgeContent({
   });
 
   const documentsQuery = useDocuments(orgId, filters);
+
+  // Separate unfiltered snapshot so header stats stay accurate while filtering.
+  const statsSnapshotQuery = useQuery({
+    queryKey: queryKeys.documents.list(orgId, SNAPSHOT_PARAMS),
+    queryFn: () => documentsApi.list(token, orgId, SNAPSHOT_PARAMS),
+    enabled: Boolean(token && orgId),
+  });
+
   const downloadMutation = useDownloadDocument(orgId);
   const reindexMutation = useReindexDocument(orgId);
   const deleteMutation = useDeleteDocument(orgId);
@@ -80,6 +98,22 @@ function WorkspaceKnowledgeContent({
     filters.q || filters.project_id || filters.status,
   );
   const hasInFlight = hasInFlightDocuments(items);
+
+  // Real workspace counts from backend (no mock data).
+  const snapshotItems = statsSnapshotQuery.data?.items ?? items;
+  const snapshotTotal = statsSnapshotQuery.data?.total ?? total;
+  const snapshotTruncated = snapshotTotal > snapshotItems.length;
+  const indexedCount = snapshotItems.filter(
+    (d) => d.status === "indexed",
+  ).length;
+  const inQueueCount = snapshotItems.filter(
+    (d) => d.status === "pending" || d.status === "processing",
+  ).length;
+  const failedCount = snapshotItems.filter((d) => d.status === "failed").length;
+  const totalChunks = snapshotItems.reduce(
+    (sum, d) => sum + (d.status === "indexed" ? d.chunk_count : 0),
+    0,
+  );
 
   const handleDownload = async (doc: DocumentItem) => {
     setDownloadingId(doc.id);
@@ -113,43 +147,121 @@ function WorkspaceKnowledgeContent({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Knowledge Base"
         description={`Indexed technical documentation and RAG sources for ${orgName}.`}
         actions={
-          <div className="flex items-center gap-2">
+          <>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void documentsQuery.refetch()}
+              onClick={() => {
+                void documentsQuery.refetch();
+                void statsSnapshotQuery.refetch();
+              }}
               disabled={documentsQuery.isFetching}
             >
               <RefreshCw
-                className={`mr-1.5 h-3.5 w-3.5 ${
+                className={`h-3.5 w-3.5 ${
                   documentsQuery.isFetching ? "animate-spin" : ""
                 }`}
+                aria-hidden="true"
               />
               Refresh
             </Button>
             <Button
+              variant="brand"
               size="sm"
               nativeButton={false}
               render={<Link href="/ai-assistant" />}
             >
-              <Bot className="mr-1.5 h-3.5 w-3.5" />
-              Ask AI Assistant
+              <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+              Ask Assistant
             </Button>
-          </div>
+            <Button size="sm" onClick={() => setUploadOpen(true)}>
+              <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+              Upload Document
+            </Button>
+          </>
         }
       />
 
-      <DocumentUploadCard
-        orgId={orgId}
-        projects={projects}
-        documents={items}
-      />
+      {/* Unified Document Metrics Strip (real backend counts) */}
+      <div
+        aria-label="Knowledge Base summary"
+        className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+      >
+        <div className="px-4 py-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Documents
+          </p>
+          {statsSnapshotQuery.isLoading && documentsQuery.isLoading ? (
+            <Skeleton className="mt-1 h-6 w-12" />
+          ) : (
+            <p className="mt-0.5 flex items-baseline gap-1.5 text-lg font-semibold tracking-tight tabular-nums">
+              <span>{snapshotTotal}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">
+                {totalChunks} chunks
+              </span>
+            </p>
+          )}
+        </div>
+
+        <div className="border-l border-border px-4 py-3 lg:border-l-0">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Indexed
+          </p>
+          {statsSnapshotQuery.isLoading && documentsQuery.isLoading ? (
+            <Skeleton className="mt-1 h-6 w-10" />
+          ) : (
+            <p className="mt-0.5 text-lg font-semibold tracking-tight text-status-done tabular-nums">
+              {indexedCount}
+            </p>
+          )}
+        </div>
+
+        <div className="px-4 py-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            In Queue
+          </p>
+          {statsSnapshotQuery.isLoading && documentsQuery.isLoading ? (
+            <Skeleton className="mt-1 h-6 w-10" />
+          ) : (
+            <p className="mt-0.5 flex items-baseline gap-1.5 text-lg font-semibold tracking-tight text-status-progress tabular-nums">
+              <span>{inQueueCount}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">
+                pending / processing
+              </span>
+            </p>
+          )}
+        </div>
+
+        <div className="border-l border-border px-4 py-3 lg:border-l-0">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Failed
+          </p>
+          {statsSnapshotQuery.isLoading && documentsQuery.isLoading ? (
+            <Skeleton className="mt-1 h-6 w-10" />
+          ) : (
+            <p
+              className={`mt-0.5 text-lg font-semibold tracking-tight tabular-nums ${
+                failedCount > 0 ? "text-priority-urgent" : "text-foreground"
+              }`}
+            >
+              {failedCount}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {snapshotTruncated ? (
+        <p className="-mt-3 text-[11px] text-muted-foreground">
+          Status and chunk counts reflect the latest {snapshotItems.length} of{" "}
+          {snapshotTotal} documents.
+        </p>
+      ) : null}
 
       <DocumentFiltersBar
         filters={filters}
@@ -162,44 +274,26 @@ function WorkspaceKnowledgeContent({
       {documentsQuery.isLoading ? (
         <KnowledgeBaseSkeleton />
       ) : documentsQuery.isError ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Failed to load documents</p>
-              <p className="text-xs text-muted-foreground">
-                {documentsQuery.error.message}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void documentsQuery.refetch()}
-            >
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorBanner
+          title="Failed to load documents"
+          message={documentsQuery.error.message}
+          onRetry={() => void documentsQuery.refetch()}
+        />
       ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div className="max-w-sm space-y-1">
-              <p className="text-sm font-medium">
-                {hasActiveFilters
-                  ? "No documents match these filters"
-                  : "No knowledge documents uploaded yet"}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {hasActiveFilters
-                  ? "Try clearing your search term or status filter."
-                  : "Upload a PDF, Markdown, or plain-text specification above so engineers can query it with cited AI answers."}
-              </p>
-            </div>
-            {hasActiveFilters ? (
+        <EmptyState
+          icon={BookOpen}
+          title={
+            hasActiveFilters
+              ? "No documents match these filters"
+              : "No knowledge documents uploaded yet"
+          }
+          description={
+            hasActiveFilters
+              ? "Try clearing your search term, project filter, or status filter."
+              : "Upload a PDF, Markdown, or plain-text specification so engineers can query it with cited AI answers."
+          }
+          action={
+            hasActiveFilters ? (
               <Button
                 type="button"
                 variant="outline"
@@ -216,9 +310,14 @@ function WorkspaceKnowledgeContent({
               >
                 Reset filters
               </Button>
-            ) : null}
-          </CardContent>
-        </Card>
+            ) : (
+              <Button size="sm" onClick={() => setUploadOpen(true)}>
+                <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                Upload Document
+              </Button>
+            )
+          }
+        />
       ) : (
         <DocumentsTable
           items={items}
@@ -238,6 +337,14 @@ function WorkspaceKnowledgeContent({
           currentUserRole={userRole}
         />
       )}
+
+      <DocumentUploadDialog
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        orgId={orgId}
+        projects={projects}
+        documents={items}
+      />
 
       <DocumentMetadataDialog
         orgId={orgId}
@@ -281,7 +388,7 @@ export function KnowledgeBaseView() {
   }
 
   return (
-    <AppShell breadcrumb="Knowledge Base">
+    <AppShell breadcrumb="Knowledge Base" contentWidth="wide">
       {activeOrg && token ? (
         <Suspense fallback={<KnowledgeBaseSkeleton />}>
           <WorkspaceKnowledgeContent

@@ -1,19 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  formatRelativeTime,
   ISSUE_PRIORITY_OPTIONS,
   ISSUE_STATUS_OPTIONS,
   ISSUE_TYPE_OPTIONS,
 } from "@/components/issues/issue-constants";
-import { IssueTypeBadge } from "@/components/issues/issue-type-badge";
-import { PriorityIndicator } from "@/components/issues/priority-indicator";
-import { StatusBadge } from "@/components/issues/status-badge";
+import { getMonogram } from "@/components/layout/navigation-config";
+import { AppSelect, type AppSelectOption } from "@/components/ui/app-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +25,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
@@ -46,6 +45,34 @@ interface IssuePropertiesPanelProps {
   onDeleted: () => void;
 }
 
+function PropertyRow({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-2 py-1">
+      {htmlFor ? (
+        <label
+          htmlFor={htmlFor}
+          className="text-xs font-medium text-muted-foreground"
+        >
+          {label}
+        </label>
+      ) : (
+        <span className="text-xs font-medium text-muted-foreground">
+          {label}
+        </span>
+      )}
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
 export function IssuePropertiesPanel({
   issue,
   orgId,
@@ -62,7 +89,55 @@ export function IssuePropertiesPanel({
     enabled: Boolean(token && orgId),
   });
 
-  const members = membersQuery.data ?? [];
+  const members = useMemo(
+    () => membersQuery.data ?? [],
+    [membersQuery.data],
+  );
+
+  const statusOptions = useMemo<AppSelectOption<IssueStatus>[]>(
+    () =>
+      ISSUE_STATUS_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        dotColor: opt.dotColor,
+      })),
+    [],
+  );
+
+  const priorityOptions = useMemo<AppSelectOption<IssuePriority>[]>(
+    () =>
+      ISSUE_PRIORITY_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        icon: opt.icon,
+        iconClassName: opt.iconClassName,
+      })),
+    [],
+  );
+
+  const typeOptions = useMemo<AppSelectOption<IssueType>[]>(
+    () =>
+      ISSUE_TYPE_OPTIONS.map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        icon: opt.icon,
+        iconClassName: opt.iconClassName,
+      })),
+    [],
+  );
+
+  const assigneeOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "Unassigned" },
+      ...members.map((member) => ({
+        value: member.user_id,
+        label: member.full_name,
+        description: member.email,
+        avatarText: getMonogram(member.full_name, "?"),
+      })),
+    ],
+    [members],
+  );
 
   const updateMutation = useMutation({
     mutationKey: ["issue-properties", orgId, issue.id],
@@ -133,9 +208,6 @@ export function IssuePropertiesPanel({
           queryKey: queryKeys.issues.root(orgId),
         }),
         queryClient.invalidateQueries({
-          queryKey: queryKeys.projects.detail(orgId, issue.project_id),
-        }),
-        queryClient.invalidateQueries({
           queryKey: queryKeys.projects.all(orgId),
         }),
       ]);
@@ -148,9 +220,6 @@ export function IssuePropertiesPanel({
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: queryKeys.issues.root(orgId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.projects.detail(orgId, issue.project_id),
         }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.projects.all(orgId),
@@ -170,143 +239,138 @@ export function IssuePropertiesPanel({
   return (
     <>
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Properties</CardTitle>
+        <CardHeader className="border-b border-border pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Properties
+            </CardTitle>
+            {updateMutation.isPending ? (
+              <Loader2
+                className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                aria-label="Saving property"
+              />
+            ) : null}
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="prop-status" className="text-xs text-muted-foreground">
-                Status
-              </Label>
-              <StatusBadge status={issue.status} />
-            </div>
-            <select
-              id="prop-status"
-              value={issue.status}
-              disabled={updateMutation.isPending}
-              onChange={(e) =>
-                updateMutation.mutate({
-                  status: e.target.value as IssueStatus,
-                })
-              }
-              className="flex h-8 w-full rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
-            >
-              {ISSUE_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="prop-priority" className="text-xs text-muted-foreground">
-                Priority
-              </Label>
-              <PriorityIndicator priority={issue.priority} />
-            </div>
-            <select
-              id="prop-priority"
-              value={issue.priority}
-              disabled={updateMutation.isPending}
-              onChange={(e) =>
-                updateMutation.mutate({
-                  priority: e.target.value as IssuePriority,
-                })
-              }
-              className="flex h-8 w-full rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
-            >
-              {ISSUE_PRIORITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+        <CardContent className="space-y-4 pt-3">
+          {/* Single Linear-style interactive row per property (no duplicate badge + select) */}
+          <div className="space-y-1">
+            <PropertyRow label="Status" htmlFor="prop-status">
+              <AppSelect<IssueStatus>
+                id="prop-status"
+                ariaLabel="Status"
+                value={issue.status}
+                disabled={updateMutation.isPending}
+                options={statusOptions}
+                triggerVariant="ghost"
+                fullWidth
+                onValueChange={(next) => {
+                  if (next !== issue.status) {
+                    updateMutation.mutate({ status: next });
+                  }
+                }}
+              />
+            </PropertyRow>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="prop-type" className="text-xs text-muted-foreground">
-                Type
-              </Label>
-              <IssueTypeBadge type={issue.type} />
-            </div>
-            <select
-              id="prop-type"
-              value={issue.type}
-              disabled={updateMutation.isPending}
-              onChange={(e) =>
-                updateMutation.mutate({
-                  type: e.target.value as IssueType,
-                })
-              }
-              className="flex h-8 w-full rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
-            >
-              {ISSUE_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+            <PropertyRow label="Priority" htmlFor="prop-priority">
+              <AppSelect<IssuePriority>
+                id="prop-priority"
+                ariaLabel="Priority"
+                value={issue.priority}
+                disabled={updateMutation.isPending}
+                options={priorityOptions}
+                triggerVariant="ghost"
+                fullWidth
+                onValueChange={(next) => {
+                  if (next !== issue.priority) {
+                    updateMutation.mutate({ priority: next });
+                  }
+                }}
+              />
+            </PropertyRow>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="prop-assignee" className="text-xs text-muted-foreground">
-              Assignee
-            </Label>
-            <select
-              id="prop-assignee"
-              value={issue.assignee?.id ?? ""}
-              disabled={membersQuery.isLoading || updateMutation.isPending}
-              onChange={(e) =>
-                updateMutation.mutate({
-                  assignee_id: e.target.value || null,
-                })
-              }
-              className="flex h-8 w-full rounded-md border bg-background px-2.5 text-xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
-            >
-              <option value="">Unassigned</option>
-              {members.map((member) => (
-                <option key={member.user_id} value={member.user_id}>
-                  {member.full_name}
-                </option>
-              ))}
-            </select>
+            <PropertyRow label="Type" htmlFor="prop-type">
+              <AppSelect<IssueType>
+                id="prop-type"
+                ariaLabel="Type"
+                value={issue.type}
+                disabled={updateMutation.isPending}
+                options={typeOptions}
+                triggerVariant="ghost"
+                fullWidth
+                onValueChange={(next) => {
+                  if (next !== issue.type) {
+                    updateMutation.mutate({ type: next });
+                  }
+                }}
+              />
+            </PropertyRow>
+
+            <PropertyRow label="Assignee" htmlFor="prop-assignee">
+              <AppSelect
+                id="prop-assignee"
+                ariaLabel="Assignee"
+                value={issue.assignee?.id ?? ""}
+                disabled={membersQuery.isLoading || updateMutation.isPending}
+                options={assigneeOptions}
+                triggerVariant="ghost"
+                align="end"
+                fullWidth
+                onValueChange={(next) => {
+                  const normalized = next || null;
+                  if (normalized !== (issue.assignee?.id ?? null)) {
+                    updateMutation.mutate({ assignee_id: normalized });
+                  }
+                }}
+              />
+            </PropertyRow>
           </div>
 
           <Separator />
 
-          <dl className="space-y-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">Project</dt>
-              <dd>
-                <Link href={`/projects/${issue.project.id}`}>
-                  <Badge variant="outline" className="font-mono text-[11px] hover:bg-accent">
-                    {issue.project.key} — {issue.project.name}
-                  </Badge>
-                </Link>
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">Reporter</dt>
-              <dd className="font-medium">
-                {issue.reporter ? issue.reporter.full_name : "—"}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">Created</dt>
-              <dd className="text-muted-foreground tabular-nums">
-                {new Date(issue.created_at).toLocaleString()}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">Updated</dt>
-              <dd className="text-muted-foreground tabular-nums">
-                {new Date(issue.updated_at).toLocaleString()}
-              </dd>
-            </div>
+          <dl className="space-y-2.5 text-xs">
+            <PropertyRow label="Project">
+              <Link href={`/projects/${issue.project.id}`} className="inline-block max-w-full">
+                <Badge
+                  variant="outline"
+                  className="max-w-full truncate rounded-md px-1.5 font-mono text-[11px] hover:bg-accent"
+                >
+                  {issue.project.key} — {issue.project.name}
+                </Badge>
+              </Link>
+            </PropertyRow>
+
+            <PropertyRow label="Reporter">
+              {issue.reporter ? (
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-[9px] font-semibold text-secondary-foreground">
+                    {getMonogram(issue.reporter.full_name, "?")}
+                  </span>
+                  <span className="truncate">{issue.reporter.full_name}</span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              )}
+            </PropertyRow>
+
+            <PropertyRow label="Created">
+              <span
+                title={new Date(issue.created_at).toLocaleString()}
+                className="text-muted-foreground tabular-nums"
+              >
+                {formatRelativeTime(issue.created_at)}
+              </span>
+            </PropertyRow>
+
+            <PropertyRow label="Updated">
+              <span
+                title={new Date(issue.updated_at).toLocaleString()}
+                className="text-muted-foreground tabular-nums"
+              >
+                {formatRelativeTime(issue.updated_at)}
+              </span>
+            </PropertyRow>
           </dl>
 
           {canDelete ? (
@@ -314,12 +378,12 @@ export function IssuePropertiesPanel({
               <Separator />
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive"
                 size="sm"
                 onClick={() => setDeleteOpen(true)}
-                className="w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="w-full"
               >
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Delete issue
               </Button>
             </>
@@ -353,7 +417,7 @@ export function IssuePropertiesPanel({
             >
               {deleteMutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Deleting...
                 </>
               ) : (

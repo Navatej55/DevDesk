@@ -7,8 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
-  ChevronLeft,
-  ChevronRight,
+  CircleDot,
   MessageSquare,
   Plus,
 } from "lucide-react";
@@ -17,15 +16,18 @@ import { toast } from "sonner";
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { InlineStatusSelect } from "@/components/issues/inline-status-select";
+import { formatShortDate } from "@/components/issues/issue-constants";
 import { IssueFiltersBar } from "@/components/issues/issue-filters-bar";
 import { IssueTypeBadge } from "@/components/issues/issue-type-badge";
 import { PriorityIndicator } from "@/components/issues/priority-indicator";
 import { AppShell } from "@/components/layout/app-shell";
+import { getMonogram } from "@/components/layout/navigation-config";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { DataTableShell, PaginationBar } from "@/components/ui/data-table-shell";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorBanner } from "@/components/ui/state-blocks";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
 import { projectsApi } from "@/lib/api/projects";
@@ -281,16 +283,14 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   const renderSortIcon = (field: IssueSortField) => {
     if (sortBy !== field) return null;
     return sortOrder === "asc" ? (
-      <ArrowUp className="ml-1 inline h-3 w-3" />
+      <ArrowUp className="ml-1 inline h-3 w-3 text-brand" />
     ) : (
-      <ArrowDown className="ml-1 inline h-3 w-3" />
+      <ArrowDown className="ml-1 inline h-3 w-3 text-brand" />
     );
   };
 
   const issues = issuesQuery.data?.items ?? [];
   const total = issuesQuery.data?.total ?? 0;
-  const start = offset + 1;
-  const end = Math.min(offset + issues.length, total);
 
   const handleStatusChange = (issue: Issue, nextStatus: IssueStatus) => {
     if (!token || !orgId) return;
@@ -298,27 +298,30 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   };
 
   return (
-    <AppShell breadcrumb={isMyIssues ? "My Issues" : "All Issues"}>
+    <AppShell
+      breadcrumb={isMyIssues ? "My Issues" : "All Issues"}
+      contentWidth="wide"
+    >
       <div className="space-y-5">
         <PageHeader
           title={isMyIssues ? "My Issues" : "All Issues"}
           description={
             isMyIssues
               ? `Issues assigned to ${user?.full_name ?? "you"} in ${activeOrg?.name ?? "this workspace"}`
-              : `All tasks and bugs across ${activeOrg?.name ?? "this workspace"}`
+              : `Tasks and bug reports across ${activeOrg?.name ?? "this workspace"}`
           }
           actions={
-            <div className="flex items-center gap-2.5">
+            <>
               {isMyIssues && statsQuery.data ? (
-                <Badge variant="secondary" className="text-xs font-normal">
-                  {statsQuery.data.assigned_to_me_open} open assigned to you
+                <Badge variant="brand" className="tabular-nums">
+                  {statsQuery.data.assigned_to_me_open} open assigned
                 </Badge>
               ) : null}
               <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 New Issue
               </Button>
-            </div>
+            </>
           }
         />
 
@@ -332,45 +335,44 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
         />
 
         {issuesQuery.isLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-12 w-full rounded-lg" />
-            <Skeleton className="h-12 w-full rounded-lg" />
-            <Skeleton className="h-12 w-full rounded-lg" />
-            <Skeleton className="h-12 w-full rounded-lg" />
-          </div>
+          <DataTableShell>
+            <div className="divide-y divide-border">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="flex items-center gap-4 px-4 py-2.5">
+                  <Skeleton className="h-4 w-14 shrink-0" />
+                  <Skeleton className="h-4 flex-1" />
+                  <Skeleton className="h-5 w-12 rounded-md" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="hidden h-4 w-20 md:block" />
+                </div>
+              ))}
+            </div>
+          </DataTableShell>
         ) : issuesQuery.isError ? (
-          <Card className="border-destructive/40">
-            <CardContent className="flex items-center justify-between py-6">
-              <p className="text-sm text-destructive">
-                Unable to load issues. Please try again.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void issuesQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </CardContent>
-          </Card>
+          <ErrorBanner
+            title="Unable to load issues"
+            message="Please check your connection and try again."
+            onRetry={() => void issuesQuery.refetch()}
+          />
         ) : issues.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <p className="text-sm font-medium">
-                {hasActiveFilters
-                  ? "No issues match your current filters"
-                  : isMyIssues
-                    ? "No issues are currently assigned to you"
-                    : "No issues in this workspace yet"}
-              </p>
-              <p className="max-w-sm text-xs text-muted-foreground">
-                {hasActiveFilters
-                  ? "Adjust or clear your filters to view more issues."
-                  : isMyIssues
-                    ? "When issues are assigned to you, they will appear here."
-                    : "Create an issue to begin tracking tasks and bugs."}
-              </p>
-              {hasActiveFilters ? (
+          <EmptyState
+            icon={CircleDot}
+            title={
+              hasActiveFilters
+                ? "No issues match your current filters"
+                : isMyIssues
+                  ? "No issues are currently assigned to you"
+                  : "No issues in this workspace yet"
+            }
+            description={
+              hasActiveFilters
+                ? "Adjust or clear your filters to view more issues."
+                : isMyIssues
+                  ? "When issues are assigned to you, they will appear here."
+                  : "Create an issue to begin tracking tasks and bugs."
+            }
+            action={
+              hasActiveFilters ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -380,67 +382,85 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                 </Button>
               ) : (
                 <Button size="sm" onClick={() => setCreateOpen(true)}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   New Issue
                 </Button>
-              )}
-            </CardContent>
-          </Card>
+              )
+            }
+          />
         ) : (
-          <div className="space-y-3">
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+          <DataTableShell
+            footer={
+              <PaginationBar
+                total={total}
+                limit={PAGE_SIZE}
+                offset={offset}
+                itemLabel={total === 1 ? "issue" : "issues"}
+                onPageChange={(nextOffset) =>
+                  updateUrlParams({
+                    offset: nextOffset > 0 ? String(nextOffset) : undefined,
+                  })
+                }
+              />
+            }
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    <th className="px-3.5 py-2.5">
+                  <tr className="border-b border-border bg-surface-sunken/55 text-xs font-medium text-muted-foreground">
+                    <th className="px-3.5 py-2 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortChange("issue_number")}
-                        className="inline-flex items-center hover:text-foreground"
+                        className="inline-flex items-center transition-colors hover:text-foreground"
                       >
                         Key
                         {renderSortIcon("issue_number")}
                       </button>
                     </th>
-                    <th className="px-3.5 py-2.5">
+                    <th className="px-3.5 py-2 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortChange("title")}
-                        className="inline-flex items-center hover:text-foreground"
+                        className="inline-flex items-center transition-colors hover:text-foreground"
                       >
                         Title
                         {renderSortIcon("title")}
                       </button>
                     </th>
-                    <th className="px-3.5 py-2.5">Project</th>
-                    <th className="px-3.5 py-2.5">Type</th>
-                    <th className="px-3.5 py-2.5">
+                    <th className="px-3.5 py-2 font-medium">Project</th>
+                    <th className="px-3.5 py-2 font-medium">Type</th>
+                    <th className="px-3.5 py-2 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortChange("status")}
-                        className="inline-flex items-center hover:text-foreground"
+                        className="inline-flex items-center transition-colors hover:text-foreground"
                       >
                         Status
                         {renderSortIcon("status")}
                       </button>
                     </th>
-                    <th className="px-3.5 py-2.5">
+                    <th className="px-3.5 py-2 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortChange("priority")}
-                        className="inline-flex items-center hover:text-foreground"
+                        className="inline-flex items-center transition-colors hover:text-foreground"
                       >
                         Priority
                         {renderSortIcon("priority")}
                       </button>
                     </th>
-                    <th className="hidden px-3.5 py-2.5 md:table-cell">Assignee</th>
-                    <th className="hidden px-3.5 py-2.5 xl:table-cell">Reporter</th>
-                    <th className="hidden px-3.5 py-2.5 text-right xl:table-cell">
+                    <th className="hidden px-3.5 py-2 font-medium md:table-cell">
+                      Assignee
+                    </th>
+                    <th className="hidden px-3.5 py-2 font-medium xl:table-cell">
+                      Reporter
+                    </th>
+                    <th className="hidden px-3.5 py-2 text-right font-medium xl:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSortChange("created_at")}
-                        className="inline-flex items-center hover:text-foreground"
+                        className="inline-flex items-center transition-colors hover:text-foreground"
                       >
                         Created
                         {renderSortIcon("created_at")}
@@ -449,7 +469,7 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                   </tr>
                 </thead>
 
-                <tbody className="divide-y">
+                <tbody className="divide-y divide-border">
                   {issues.map((issue) => {
                     const detailHref = `/issues/${issue.id}?from=${encodeURIComponent(currentUrl)}`;
                     const isUpdating =
@@ -459,9 +479,9 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                     return (
                       <tr
                         key={issue.id}
-                        className="transition-colors hover:bg-muted/30"
+                        className="transition-colors hover:bg-accent/40"
                       >
-                        <td className="px-3.5 py-2.5 font-mono text-xs whitespace-nowrap">
+                        <td className="px-3.5 py-2 font-mono text-xs whitespace-nowrap tabular-nums">
                           <Link
                             href={detailHref}
                             className="text-muted-foreground hover:text-foreground hover:underline"
@@ -469,34 +489,34 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                             {issue.issue_key}
                           </Link>
                         </td>
-                        <td className="min-w-[180px] px-3.5 py-2.5">
+                        <td className="min-w-[200px] px-3.5 py-2">
                           <Link
                             href={detailHref}
-                            className="flex items-center gap-2 font-medium hover:underline"
+                            className="flex items-center gap-2 font-medium text-foreground hover:text-brand hover:underline"
                           >
                             <span className="line-clamp-1">{issue.title}</span>
                             {issue.comment_count > 0 ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-normal text-muted-foreground">
+                              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-normal text-muted-foreground tabular-nums">
                                 <MessageSquare className="h-3 w-3" />
                                 {issue.comment_count}
                               </span>
                             ) : null}
                           </Link>
                         </td>
-                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                        <td className="px-3.5 py-2 whitespace-nowrap">
                           <Link href={`/projects/${issue.project.id}`}>
                             <Badge
                               variant="outline"
-                              className="font-mono text-[11px] hover:bg-accent"
+                              className="rounded-md px-1.5 font-mono text-[10px] font-semibold hover:bg-accent"
                             >
                               {issue.project.key}
                             </Badge>
                           </Link>
                         </td>
-                        <td className="px-3.5 py-2.5">
+                        <td className="px-3.5 py-2">
                           <IssueTypeBadge type={issue.type} />
                         </td>
-                        <td className="px-3.5 py-2.5">
+                        <td className="px-3.5 py-2">
                           <InlineStatusSelect
                             status={issue.status}
                             issueKey={issue.issue_key}
@@ -504,19 +524,30 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                             onChange={(next) => handleStatusChange(issue, next)}
                           />
                         </td>
-                        <td className="px-3.5 py-2.5">
+                        <td className="px-3.5 py-2">
                           <PriorityIndicator priority={issue.priority} />
                         </td>
-                        <td className="hidden px-3.5 py-2.5 text-xs text-muted-foreground whitespace-nowrap md:table-cell">
-                          {issue.assignee
-                            ? issue.assignee.full_name
-                            : "Unassigned"}
+                        <td className="hidden px-3.5 py-2 text-xs whitespace-nowrap md:table-cell">
+                          {issue.assignee ? (
+                            <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-[9px] font-semibold text-secondary-foreground">
+                                {getMonogram(issue.assignee.full_name, "?")}
+                              </span>
+                              <span className="max-w-[130px] truncate">
+                                {issue.assignee.full_name}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">
+                              Unassigned
+                            </span>
+                          )}
                         </td>
-                        <td className="hidden px-3.5 py-2.5 text-xs text-muted-foreground whitespace-nowrap xl:table-cell">
+                        <td className="hidden px-3.5 py-2 text-xs text-muted-foreground whitespace-nowrap xl:table-cell">
                           {issue.reporter ? issue.reporter.full_name : "—"}
                         </td>
-                        <td className="hidden px-3.5 py-2.5 text-right text-xs text-muted-foreground whitespace-nowrap tabular-nums xl:table-cell">
-                          {new Date(issue.created_at).toLocaleDateString()}
+                        <td className="hidden px-3.5 py-2 text-right text-xs text-muted-foreground whitespace-nowrap tabular-nums xl:table-cell">
+                          {formatShortDate(issue.created_at)}
                         </td>
                       </tr>
                     );
@@ -524,44 +555,7 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
                 </tbody>
               </table>
             </div>
-
-            {total > PAGE_SIZE ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  Showing {start}–{end} of {total} issues
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={offset === 0}
-                    onClick={() => {
-                      const nextOffset = Math.max(0, offset - PAGE_SIZE);
-                      updateUrlParams({
-                        offset: nextOffset > 0 ? String(nextOffset) : undefined,
-                      });
-                    }}
-                  >
-                    <ChevronLeft className="mr-1 h-3.5 w-3.5" />
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={offset + PAGE_SIZE >= total}
-                    onClick={() =>
-                      updateUrlParams({ offset: String(offset + PAGE_SIZE) })
-                    }
-                  >
-                    Next
-                    <ChevronRight className="ml-1 h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </div>
+          </DataTableShell>
         )}
 
         <CreateIssueDialog

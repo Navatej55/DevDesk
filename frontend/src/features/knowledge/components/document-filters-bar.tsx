@@ -1,7 +1,9 @@
 "use client";
 
+import { useId, useMemo } from "react";
 import { ArrowUpDown, RefreshCw, Search, X } from "lucide-react";
 
+import { AppSelect, type AppSelectOption } from "@/components/ui/app-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
@@ -19,14 +21,19 @@ interface DocumentFiltersBarProps {
   isFetching?: boolean;
 }
 
-const STATUS_OPTIONS: { value: DocumentStatus; label: string }[] = [
-  { value: "indexed", label: "Indexed" },
-  { value: "processing", label: "Processing" },
-  { value: "pending", label: "Pending" },
-  { value: "failed", label: "Failed" },
+const STATUS_OPTIONS: ReadonlyArray<AppSelectOption> = [
+  { value: "", label: "All statuses" },
+  { value: "indexed", label: "Indexed", dotColor: "var(--status-done)" },
+  {
+    value: "processing",
+    label: "Processing",
+    dotColor: "var(--status-review)",
+  },
+  { value: "pending", label: "Pending", dotColor: "var(--status-progress)" },
+  { value: "failed", label: "Failed", dotColor: "var(--priority-urgent)" },
 ];
 
-const SORT_OPTIONS: { value: DocumentSortField; label: string }[] = [
+const SORT_OPTIONS: ReadonlyArray<AppSelectOption<DocumentSortField>> = [
   { value: "created_at", label: "Upload date" },
   { value: "updated_at", label: "Last updated" },
   { value: "title", label: "Title" },
@@ -41,8 +48,20 @@ export function DocumentFiltersBar({
   hasInFlight = false,
   isFetching = false,
 }: DocumentFiltersBarProps) {
+  const uid = useId();
   const hasActiveFilters = Boolean(
     filters.q || filters.project_id || filters.status,
+  );
+
+  const projectOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "All projects" },
+      ...projects.map((p) => ({
+        value: p.id,
+        label: `${p.key} — ${p.name}`,
+      })),
+    ],
+    [projects],
   );
 
   const handleClear = () => {
@@ -60,14 +79,15 @@ export function DocumentFiltersBar({
       <div
         role="search"
         aria-label="Filter knowledge base documents"
-        className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between"
       >
-        <div className="relative flex-1 lg:max-w-xs">
+        <div className="relative flex-1 xl:max-w-xs">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
+            id={`${uid}-search`}
             type="search"
             aria-label="Search documents by title"
             placeholder="Search documents by title..."
@@ -79,71 +99,54 @@ export function DocumentFiltersBar({
                 offset: 0,
               })
             }
-            className="h-8 pl-8 text-sm"
+            className="h-8 pl-8 text-[13px]"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter by project"
+          <AppSelect
+            id={`${uid}-project`}
+            ariaLabel="Filter by project"
             value={filters.project_id ?? ""}
-            onChange={(e) =>
+            onValueChange={(next) =>
               onChange({
                 ...filters,
-                project_id: e.target.value || undefined,
+                project_id: next || undefined,
                 offset: 0,
               })
             }
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="">All projects</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.key} — {p.name}
-              </option>
-            ))}
-          </select>
+            options={projectOptions}
+          />
 
-          <select
-            aria-label="Filter by processing status"
+          <AppSelect
+            id={`${uid}-status`}
+            ariaLabel="Filter by processing status"
             value={filters.status ?? ""}
-            onChange={(e) =>
+            onValueChange={(next) =>
               onChange({
                 ...filters,
-                status: (e.target.value || undefined) as
-                  | DocumentStatus
-                  | undefined,
+                status: (next || undefined) as DocumentStatus | undefined,
                 offset: 0,
               })
             }
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="">All statuses</option>
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={STATUS_OPTIONS}
+          />
 
-          <select
-            aria-label="Sort documents by"
+          <AppSelect<DocumentSortField>
+            id={`${uid}-sort`}
+            ariaLabel="Sort documents by"
+            prefix="Sort:"
             value={filters.sort_by ?? "created_at"}
-            onChange={(e) =>
+            onValueChange={(next) =>
               onChange({
                 ...filters,
-                sort_by: e.target.value as DocumentSortField,
+                sort_by: next,
                 offset: 0,
               })
             }
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                Sort: {opt.label}
-              </option>
-            ))}
-          </select>
+            options={SORT_OPTIONS}
+            align="end"
+          />
 
           <Button
             type="button"
@@ -159,7 +162,7 @@ export function DocumentFiltersBar({
             }
             className="h-8 px-2.5 text-xs"
           >
-            <ArrowUpDown className="mr-1 h-3.5 w-3.5" />
+            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
             {filters.sort_order === "asc" ? "Asc" : "Desc"}
           </Button>
 
@@ -169,9 +172,9 @@ export function DocumentFiltersBar({
               variant="ghost"
               size="sm"
               onClick={handleClear}
-              className="h-8 px-2 text-xs text-muted-foreground"
+              className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               Clear
             </Button>
           ) : null}
@@ -179,9 +182,12 @@ export function DocumentFiltersBar({
       </div>
 
       {hasInFlight ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-status-review-border bg-status-review-soft px-3 py-1.5 text-xs text-status-review"
+        >
           <RefreshCw
-            className={`h-3 w-3 ${isFetching ? "animate-spin text-foreground" : ""}`}
+            className={`h-3 w-3 shrink-0 ${isFetching ? "animate-spin" : ""}`}
             aria-hidden="true"
           />
           <span>

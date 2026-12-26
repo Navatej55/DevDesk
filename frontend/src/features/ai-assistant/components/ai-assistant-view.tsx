@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowRight,
   BookOpen,
   Bot,
   Eraser,
   FolderKanban,
   Send,
   Sparkles,
+  UploadCloud,
 } from "lucide-react";
 
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { AppShell } from "@/components/layout/app-shell";
-import { PageHeader } from "@/components/layout/page-header";
 import { AiAssistantSkeleton } from "@/components/layout/route-loading-skeleton";
+import { AppSelect, type AppSelectOption } from "@/components/ui/app-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ChatMessageItem } from "@/features/ai-assistant/components/chat-message-item";
 import {
@@ -26,15 +27,24 @@ import {
   useRagChat,
   validateQuestionText,
 } from "@/features/ai-assistant/hooks/use-rag-chat";
+import { documentsApi } from "@/features/knowledge/api/documents";
 import { projectsApi } from "@/lib/api/projects";
 import { queryKeys } from "@/lib/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 
 const SUGGESTED_QUESTIONS = [
-  "Explain how authentication and session tokens work in our application.",
-  "What storage, chunking, and file size limits apply to uploaded docs?",
-  "How does DevDesk guarantee concurrency-safe issue numbering?",
+  "Explain the architecture documented in this workspace.",
+  "Find the authentication flow in our technical documents.",
+  "Summarize the deployment process.",
+  "What do our documents say about database migrations?",
 ];
+
+const DOC_SNAPSHOT_PARAMS = {
+  limit: 100,
+  offset: 0,
+  sort_by: "created_at" as const,
+  sort_order: "desc" as const,
+};
 
 interface WorkspaceAiAssistantContentProps {
   orgId: string;
@@ -47,6 +57,7 @@ function WorkspaceAiAssistantContent({
   orgName,
   token,
 }: WorkspaceAiAssistantContentProps) {
+  const uid = useId();
   const [input, setInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
@@ -57,7 +68,16 @@ function WorkspaceAiAssistantContent({
     enabled: Boolean(token && orgId),
   });
 
-  const projects = projectsQuery.data ?? [];
+  const docsSnapshotQuery = useQuery({
+    queryKey: queryKeys.documents.list(orgId, DOC_SNAPSHOT_PARAMS),
+    queryFn: () => documentsApi.list(token, orgId, DOC_SNAPSHOT_PARAMS),
+    enabled: Boolean(token && orgId),
+  });
+
+  const projects = useMemo(
+    () => projectsQuery.data ?? [],
+    [projectsQuery.data],
+  );
 
   const {
     messages,
@@ -70,7 +90,34 @@ function WorkspaceAiAssistantContent({
     clearConversation,
   } = useRagChat(orgId, projects);
 
+  const scopeOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: "", label: "Scope: Entire workspace" },
+      ...projects.map((project) => ({
+        value: project.id,
+        label: `Project: ${project.key} — ${project.name}`,
+      })),
+    ],
+    [projects],
+  );
+
+  // Real indexed document count scoped to the selected retrieval scope.
+  const docsItems = useMemo(
+    () => docsSnapshotQuery.data?.items ?? [],
+    [docsSnapshotQuery.data?.items],
+  );
+  const scopedIndexedCount = useMemo(() => {
+    const relevant = selectedProjectId
+      ? docsItems.filter((d) => d.project_id === selectedProjectId)
+      : docsItems;
+    return relevant.filter((d) => d.status === "indexed").length;
+  }, [docsItems, selectedProjectId]);
+  const docsLoaded = docsSnapshotQuery.isSuccess;
+  const docsTruncated =
+    (docsSnapshotQuery.data?.total ?? 0) > docsItems.length;
+
   useEffect(() => {
+    if (messages.length === 0 && !isAsking) return;
     bottomAnchorRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, isAsking]);
 
@@ -97,33 +144,53 @@ function WorkspaceAiAssistantContent({
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-8.5rem)] flex-col gap-5">
-      <PageHeader
-        title="AI Assistant"
-        description={`Ask technical questions grounded strictly in ${orgName}'s indexed Knowledge Base.`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Compact Fixed Chat Toolbar */}
+      <div className="shrink-0 border-b border-border bg-background px-4 py-2.5 sm:px-6 sm:py-3">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-lg font-semibold tracking-[-0.02em] text-foreground">
+                AI Assistant
+              </h1>
+              <Badge
+                variant="secondary"
+                className="h-5 rounded-md px-1.5 font-mono text-[10px] font-medium"
+              >
+                {selectedScopeLabel}
+              </Badge>
+              {docsLoaded ? (
+                <Badge
+                  variant={scopedIndexedCount > 0 ? "success" : "warning"}
+                  className="h-5 rounded-md px-1.5 text-[10px] font-medium tabular-nums"
+                >
+                  {docsTruncated ? `${scopedIndexedCount}+` : scopedIndexedCount}{" "}
+                  indexed{" "}
+                  {scopedIndexedCount === 1 && !docsTruncated ? "doc" : "docs"}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="hidden truncate text-xs text-muted-foreground sm:block">
+              Knowledge-grounded answers with verbatim chunk citations for{" "}
+              {orgName}.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
             <div className="flex items-center gap-1.5">
               <FolderKanban
-                className="h-3.5 w-3.5 text-muted-foreground"
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <select
-                aria-label="Retrieval scope"
+              <AppSelect
+                id={`${uid}-scope`}
+                ariaLabel="Retrieval scope"
                 value={selectedProjectId ?? ""}
-                onChange={(e) =>
-                  setSelectedProjectId(e.target.value || null)
-                }
+                onValueChange={(next) => setSelectedProjectId(next || null)}
+                options={scopeOptions}
                 disabled={isAsking}
-                className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <option value="">Scope: Entire workspace</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    Project: {project.key} — {project.name}
-                  </option>
-                ))}
-              </select>
+                align="end"
+              />
             </div>
 
             <Button
@@ -133,7 +200,7 @@ function WorkspaceAiAssistantContent({
               onClick={clearConversation}
               disabled={messages.length === 0 && !isAsking}
             >
-              <Eraser className="mr-1.5 h-3.5 w-3.5" />
+              <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
               Clear chat
             </Button>
 
@@ -143,143 +210,177 @@ function WorkspaceAiAssistantContent({
               nativeButton={false}
               render={<Link href="/knowledge" />}
             >
-              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
               Knowledge Base
             </Button>
           </div>
-        }
-      />
-
-      {/* Active Retrieval Context Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/25 px-3.5 py-2 text-xs text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>Retrieval scope:</span>
-          <Badge variant="secondary" className="font-medium">
-            {selectedScopeLabel}
-          </Badge>
         </div>
-        <span>Session-only conversation (cleared on workspace switch or reload)</span>
       </div>
 
-      {/* Chat Thread Area */}
-      <div className="flex-1 space-y-4">
-        {messages.length === 0 ? (
-          <Card>
-            <CardContent className="space-y-5 p-6 sm:p-8">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground">
-                  <Bot className="h-5 w-5" />
+      {/* Dedicated Scrollable Conversation Viewport */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl">
+          {messages.length === 0 ? (
+            <div className="mx-auto flex max-w-2xl flex-col gap-6 py-4 sm:py-8">
+              <div className="space-y-3 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand">
+                  <Bot className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold">
-                    Grounded Engineering Q&amp;A
+                <div className="space-y-1.5">
+                  <h2 className="font-heading text-xl font-semibold tracking-[-0.02em] text-foreground">
+                    Ask your workspace documentation
                   </h2>
-                  <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                    Answers are synthesized strictly from your indexed documents
-                    using hybrid semantic + keyword search with verified chunk
-                    citations. When documentation is insufficient, DevDesk says
-                    so clearly instead of guessing.
+                  <p className="mx-auto max-w-lg text-[13px] leading-relaxed text-muted-foreground">
+                    Answers are synthesized strictly from indexed Knowledge Base
+                    documents using hybrid semantic + keyword retrieval with
+                    verified chunk citations. When evidence is insufficient,
+                    DevDesk says so instead of guessing.
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Try an example question
+              {docsLoaded && scopedIndexedCount === 0 ? (
+                <div className="flex flex-col items-start justify-between gap-3 rounded-lg border border-status-progress-border bg-status-progress-soft p-3.5 text-xs text-status-progress sm:flex-row sm:items-center">
+                  <div className="space-y-0.5">
+                    <p className="font-medium">
+                      No indexed documents in {selectedScopeLabel} yet
+                    </p>
+                    <p className="text-status-progress/85">
+                      Upload a PDF, TXT, or Markdown file to receive grounded
+                      answers with citations.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    nativeButton={false}
+                    render={<Link href="/knowledge" />}
+                    className="shrink-0 bg-card text-foreground"
+                  >
+                    <UploadCloud className="h-3.5 w-3.5" aria-hidden="true" />
+                    Upload docs
+                  </Button>
+                </div>
+              ) : null}
+
+              <div className="space-y-2.5">
+                <p className="flex items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Sparkles className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                  Suggested engineering prompts
                 </p>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2.5 sm:grid-cols-2">
                   {SUGGESTED_QUESTIONS.map((q) => (
                     <button
                       key={q}
                       type="button"
                       disabled={isAsking}
                       onClick={() => void submitQuestion(q)}
-                      className="rounded-md border bg-background px-3 py-2.5 text-left text-xs leading-relaxed transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      className="group flex items-start justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-3 text-left text-[13px] leading-snug text-foreground transition-colors hover:border-brand-border hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:outline-none disabled:opacity-50"
                     >
-                      {q}
+                      <span>{q}</span>
+                      <ArrowRight
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+                        aria-hidden="true"
+                      />
                     </button>
                   ))}
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4" aria-label="Conversation history">
-            {messages.map((message) => (
-              <ChatMessageItem
-                key={message.id}
-                message={message}
-                onRetry={(m) => void retryFailedMessage(m)}
-                disableRetry={isAsking}
-              />
-            ))}
-          </div>
-        )}
-        <div ref={bottomAnchorRef} />
+            </div>
+          ) : (
+            <div className="space-y-5" aria-label="Conversation history">
+              {messages.map((message) => (
+                <ChatMessageItem
+                  key={message.id}
+                  message={message}
+                  onRetry={(m) => void retryFailedMessage(m)}
+                  disableRetry={isAsking}
+                />
+              ))}
+            </div>
+          )}
+          <div ref={bottomAnchorRef} />
+        </div>
       </div>
 
-      {/* Question Composer */}
-      <div className="sticky bottom-0 z-20 rounded-lg border bg-card p-3 shadow-xs">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitQuestion();
-          }}
-          className="space-y-2"
-        >
-          <Textarea
-            aria-label="Ask a question about your workspace documentation"
-            placeholder={`Ask about ${selectedScopeLabel} documentation… (Enter to send, Shift+Enter for new line)`}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              if (inputError) setInputError(null);
+      {/* Anchored Bottom Composer */}
+      <div className="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-6">
+        <div className="mx-auto w-full max-w-4xl">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitQuestion();
             }}
-            onKeyDown={handleKeyDown}
-            disabled={isAsking}
-            rows={2}
-            maxLength={MAX_QUESTION_LENGTH}
-            className="min-h-[60px] resize-none border-0 bg-transparent px-1 py-1 text-sm shadow-none focus-visible:ring-0"
-          />
+            className="rounded-lg border border-border bg-card p-2.5 shadow-xs transition-[border-color] focus-within:border-ring"
+          >
+            <Textarea
+              id={`${uid}-question`}
+              name="question"
+              aria-label="Ask a question about your workspace documentation"
+              placeholder={`Ask about ${selectedScopeLabel} documentation…`}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (inputError) setInputError(null);
+              }}
+              onKeyDown={handleKeyDown}
+              disabled={isAsking}
+              rows={2}
+              maxLength={MAX_QUESTION_LENGTH}
+              className="min-h-[52px] max-h-36 resize-none border-0 bg-transparent px-1.5 py-1 text-[13px] shadow-none focus-visible:ring-0"
+            />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-            <div className="text-[11px] text-muted-foreground">
-              {inputError ? (
-                <span className="font-medium text-destructive">
-                  {inputError}
-                </span>
-              ) : (
-                <span>
-                  Press{" "}
-                  <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">
-                    Enter
-                  </kbd>{" "}
-                  to send ·{" "}
-                  <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">
-                    Shift+Enter
-                  </kbd>{" "}
-                  for newline
-                </span>
-              )}
-            </div>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+              <div className="text-[11px] text-muted-foreground">
+                {inputError ? (
+                  <span className="font-medium text-priority-urgent">
+                    {inputError}
+                  </span>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>
+                      <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">
+                        Enter
+                      </kbd>{" "}
+                      to send
+                    </span>
+                    <span className="text-border" aria-hidden="true">
+                      ·
+                    </span>
+                    <span>
+                      <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">
+                        Shift+Enter
+                      </kbd>{" "}
+                      newline
+                    </span>
+                    <span className="hidden text-border sm:inline" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="hidden sm:inline">
+                      Session-only conversation
+                    </span>
+                  </span>
+                )}
+              </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {input.trim().length}/{MAX_QUESTION_LENGTH}
-              </span>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isAsking || input.trim().length < 3}
-                className="h-8 gap-1.5"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>{isAsking ? "Generating…" : "Ask question"}</span>
-              </Button>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {input.trim().length}/{MAX_QUESTION_LENGTH}
+                </span>
+                <Button
+                  type="submit"
+                  variant="brand"
+                  size="sm"
+                  disabled={isAsking || input.trim().length < 3}
+                  className="h-8 gap-1.5"
+                >
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isAsking ? "Generating…" : "Ask question"}</span>
+                </Button>
+              </div>
             </div>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -300,7 +401,7 @@ export function AiAssistantView() {
   }
 
   return (
-    <AppShell breadcrumb="AI Assistant">
+    <AppShell breadcrumb="AI Assistant" fullHeight>
       {activeOrg && token ? (
         <WorkspaceAiAssistantContent
           key={activeOrg.id}
@@ -309,7 +410,9 @@ export function AiAssistantView() {
           token={token}
         />
       ) : (
-        <AiAssistantSkeleton />
+        <div className="p-4 sm:p-6">
+          <AiAssistantSkeleton />
+        </div>
       )}
     </AppShell>
   );

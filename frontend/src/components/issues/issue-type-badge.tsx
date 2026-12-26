@@ -20,7 +20,7 @@ const TYPE_MAP: Record<IssueType, TypeConfig> = {
     label: "Bug",
     icon: Bug,
     className:
-      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+      "border-priority-urgent-border bg-priority-urgent-soft text-priority-urgent",
   },
 };
 

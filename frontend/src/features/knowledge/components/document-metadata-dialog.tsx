@@ -80,14 +80,14 @@ export function DocumentMetadataDialog({
             {current.error_message ? (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+                className="flex items-start gap-2 rounded-md border border-priority-urgent-border bg-priority-urgent-soft p-3 text-xs text-priority-urgent"
               >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{current.error_message}</span>
               </div>
             ) : null}
 
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-md border bg-muted/20 p-3.5 text-xs sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-md border border-border bg-surface-sunken/50 p-3.5 text-xs sm:grid-cols-2">
               <div>
                 <dt className="text-muted-foreground">File size</dt>
                 <dd className="font-medium">
@@ -130,11 +130,11 @@ export function DocumentMetadataDialog({
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-muted-foreground">Document ID</dt>
-                <dd className="break-all font-mono text-[11px]">{current.id}</dd>
+                <dd className="break-words font-mono text-[11px]">{current.id}</dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-muted-foreground">Private S3 object key</dt>
-                <dd className="break-all font-mono text-[11px]">
+                <dd className="break-words font-mono text-[11px]">
                   {current.file_key}
                 </dd>
               </div>

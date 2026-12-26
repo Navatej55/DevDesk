@@ -1,16 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { AlertCircle, Layers, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   api,
   ApiRequestError,
@@ -37,6 +38,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 function LoginContent() {
+  const uid = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawRedirect = searchParams.get("redirect");
@@ -89,11 +91,13 @@ function LoginContent() {
   };
 
   return (
-    <Card className="w-full max-w-sm">
+    <Card className="w-full">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-xl">Sign in to DevDesk</CardTitle>
+        <CardTitle className="font-heading text-xl font-semibold tracking-[-0.02em]">
+          Sign in to DevDesk
+        </CardTitle>
         <CardDescription>
-          Access your engineering workspaces and knowledge base
+          Access your engineering workspaces and knowledge base.
         </CardDescription>
       </CardHeader>
 
@@ -102,38 +106,47 @@ function LoginContent() {
           {serverError ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+              className="flex items-start gap-2 rounded-md border border-priority-urgent-border bg-priority-urgent-soft p-3 text-xs text-priority-urgent"
             >
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <AlertCircle
+                className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
               <span>{serverError}</span>
             </div>
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="email">Work email</Label>
+            <Label htmlFor={`${uid}-email`}>Work email</Label>
             <Input
-              id="email"
+              id={`${uid}-email`}
               type="email"
               autoComplete="email"
               placeholder="you@company.com"
+              className="h-9"
+              aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
             {errors.email ? (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
+              <p className="text-xs text-priority-urgent">
+                {errors.email.message}
+              </p>
             ) : null}
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor={`${uid}-password`}>Password</Label>
             <Input
-              id="password"
+              id={`${uid}-password`}
               type="password"
               autoComplete="current-password"
               placeholder="••••••••"
+              className="h-9"
+              aria-invalid={Boolean(errors.password)}
               {...register("password")}
             />
             {errors.password ? (
-              <p className="text-xs text-destructive">
+              <p className="text-xs text-priority-urgent">
                 {errors.password.message}
               </p>
             ) : null}
@@ -143,28 +156,18 @@ function LoginContent() {
         <CardFooter className="flex flex-col gap-3 pt-2">
           <Button
             type="submit"
-            className="w-full"
+            className="h-9 w-full"
             disabled={loginMutation.isPending}
           >
             {loginMutation.isPending ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 Signing in...
               </>
             ) : (
               "Sign in"
             )}
           </Button>
-
-          <p className="text-center text-xs text-muted-foreground">
-            New to DevDesk?{" "}
-            <Link
-              href="/register"
-              className="font-medium text-foreground underline underline-offset-4 hover:opacity-80"
-            >
-              Create a workspace
-            </Link>
-          </p>
         </CardFooter>
       </form>
     </Card>
@@ -173,25 +176,36 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
-      <div className="absolute top-4 right-4">
-        <ThemeToggle />
-      </div>
-
-      <div className="mb-6 flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <Layers className="h-4 w-4" />
-        </div>
-        <span className="text-lg font-semibold tracking-tight">DevDesk</span>
-      </div>
-
+    <AuthLayout
+      footer={
+        <p>
+          New to DevDesk?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-brand underline underline-offset-4 hover:text-brand-hover"
+          >
+            Create a workspace
+          </Link>
+        </p>
+      }
+    >
       <Suspense
         fallback={
-          <div className="h-72 w-full max-w-sm animate-pulse rounded-xl border bg-card" />
+          <Card className="w-full">
+            <CardHeader className="space-y-2">
+              <Skeleton className="h-6 w-44" />
+              <Skeleton className="h-4 w-64" />
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </CardContent>
+          </Card>
         }
       >
         <LoginContent />
       </Suspense>
-    </div>
+    </AuthLayout>
   );
 }

@@ -15,25 +15,25 @@ const STATUS_MAP: Record<IssueStatus, StatusConfig> = {
     label: "Todo",
     icon: Circle,
     className:
-      "border-border bg-muted/60 text-muted-foreground",
+      "border-status-todo-border bg-status-todo-soft text-status-todo",
   },
   in_progress: {
     label: "In Progress",
     icon: Clock,
     className:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+      "border-status-progress-border bg-status-progress-soft text-status-progress",
   },
   in_review: {
     label: "In Review",
     icon: Eye,
     className:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+      "border-status-review-border bg-status-review-soft text-status-review",
   },
   done: {
     label: "Done",
     icon: CheckCircle2,
     className:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+      "border-status-done-border bg-status-done-soft text-status-done",
   },
 };
 

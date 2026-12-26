@@ -7,6 +7,7 @@ import { ragApi } from "@/features/ai-assistant/api/rag";
 import { AiAssistantView } from "@/features/ai-assistant/components/ai-assistant-view";
 import { MarkdownContent } from "@/features/ai-assistant/components/markdown-content";
 import type { AskQuestionResponse } from "@/features/ai-assistant/types/ai";
+import { documentsApi } from "@/features/knowledge/api/documents";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { projectsApi } from "@/lib/api/projects";
 import { useAuthStore } from "@/stores/auth-store";
@@ -99,6 +100,37 @@ beforeEach(() => {
   vi.spyOn(projectsApi, "list").mockImplementation(async (_tok, orgId) =>
     orgId === "org-1" ? alphaProjects : betaProjects,
   );
+  vi.spyOn(documentsApi, "list").mockResolvedValue({
+    items: [
+      {
+        id: "doc-1",
+        organization_id: "org-1",
+        project_id: "proj-a1",
+        title: "Auth Architecture.pdf",
+        file_key: "orgs/org-1/auth.pdf",
+        mime_type: "application/pdf",
+        file_size_bytes: 20480,
+        status: "indexed",
+        error_message: null,
+        processing_version: 1,
+        chunk_count: 5,
+        indexed_at: "2026-12-10T10:00:00Z",
+        processing_started_at: null,
+        processing_lease_expires_at: null,
+        embedding_provider: "gemini",
+        embedding_model: "gemini-embedding-2",
+        embedding_dimension: 1536,
+        uploaded_by: "user-1",
+        project: { id: "proj-a1", name: "Core Platform", key: "CORE" },
+        uploader: null,
+        created_at: "2026-12-10T09:59:00Z",
+        updated_at: "2026-12-10T10:00:00Z",
+      },
+    ],
+    total: 1,
+    limit: 100,
+    offset: 0,
+  });
 });
 
 describe("AI Assistant chat, Markdown, citations, scope, and org isolation", () => {
@@ -115,11 +147,14 @@ describe("AI Assistant chat, Markdown, citations, scope, and org isolation", () 
     const { Wrapper } = createWrapper();
     render(<AiAssistantView />, { wrapper: Wrapper });
 
-    const scopeSelect = await screen.findByLabelText("Retrieval scope");
-    await waitFor(() => {
-      expect(screen.getByText(/Project: CORE — Core Platform/)).toBeInTheDocument();
+    const scopeSelect = await screen.findByRole("combobox", {
+      name: "Retrieval scope",
     });
-    await user.selectOptions(scopeSelect, "proj-a1");
+    await user.click(scopeSelect);
+    const coreOption = await screen.findByRole("option", {
+      name: /Project: CORE — Core Platform/i,
+    });
+    await user.click(coreOption);
 
     const textarea = screen.getByLabelText(
       "Ask a question about your workspace documentation",
@@ -194,6 +229,7 @@ describe("AI Assistant chat, Markdown, citations, scope, and org isolation", () 
     expect(screen.queryByRole("link", { name: "Unsafe" })).not.toBeInTheDocument();
     expect(screen.getByText("Grounded")).toBeInTheDocument();
     expect(screen.getByText("2 chunks retrieved")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy response" })).toBeInTheDocument();
     expect(screen.getByText("Auth Architecture.pdf")).toBeInTheDocument();
     expect(screen.getByText("pp. 2–4")).toBeInTheDocument();
 
@@ -297,8 +333,12 @@ describe("AI Assistant chat, Markdown, citations, scope, and org isolation", () 
         screen.queryByText("Recovered grounded answer."),
       ).not.toBeInTheDocument();
     });
+    const betaScope = await screen.findByRole("combobox", {
+      name: "Retrieval scope",
+    });
+    await user.click(betaScope);
     expect(
-      await screen.findByText(/Project: DATA — Beta Data/i),
+      await screen.findByRole("option", { name: /Project: DATA — Beta Data/i }),
     ).toBeInTheDocument();
   });
 
