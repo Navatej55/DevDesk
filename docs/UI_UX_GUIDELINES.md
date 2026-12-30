@@ -77,6 +77,7 @@ Prefer reusing established primitives over creating ad-hoc screen markup:
 | `StatusBadge` / `PriorityIndicator` / `IssueTypeBadge` | `components/issues/` | Semantic issue indicators (never color alone) |
 | `DocumentStatusBadge` | `features/knowledge/components/` | `pending`, `processing`, `indexed`, `failed` pills |
 | `AuthLayout` | `components/auth/auth-layout.tsx` | Shared layout for Login, Register, and Invitation Acceptance |
+| `PasswordInput` | `components/ui/password-input.tsx` | Accessible password field with Show/Hide visibility toggle |
 
 ### Form & Accessibility Standards
 - Always generate unique DOM IDs with React `useId()` so client-side navigation under Next.js Cache Components never creates duplicate form field IDs.
@@ -91,7 +92,7 @@ Prefer reusing established primitives over creating ad-hoc screen markup:
 
 - **Dashboard (`/`):** Command-center hierarchy (greeting + quick actions, unified 4-column summary strip, `My Focus`, `Triage Queue`, `Recently Updated`, stacked `Issue Breakdown`, `Project Health`, real `Knowledge & AI` snapshot). System health stays in the top-bar `HealthStatusPopover`.
 - **Projects & Issues (`/projects`, `/projects/[projectId]`, `/issues`, `/issues/my`):** High-density tables with title-case headers, monogram avatars, URL-synced server-side filters, optimistic updates with rollback, and 4-column Kanban with drag-and-drop plus `AppSelect` keyboard alternative.
-- **Issue Detail (`/issues/[issueId]`):** Two-column layout (`minmax(0,1fr)_296px`) with borderless editorial title/description, `Activity` timeline with hairline connector, and single-row `AppSelect` properties panel (with assignee monograms and unsaved-changes guard).
+- **Issue Detail (`/issues/[issueId]`):** Two-column layout (`minmax(0,1fr)_296px`) with borderless editorial title, safe Markdown/GFM/KaTeX description rendering (`MarkdownContent`), `Activity` timeline with hairline connector, and single-row `AppSelect` properties panel (with assignee monograms and unsaved-changes guard).
 - **Knowledge Base (`/knowledge`):** Primary focus on the semantic document directory and real workspace stats; upload dropzone lives in a header-triggered `DocumentUploadDialog` modal; inline errors and `Retry` actions stay visible for failed docs; mobile table displays a subtle right-edge fade hint for horizontal scrolling.
 - **AI Assistant (`/ai-assistant`):** Full-height session-only chat grounded strictly in indexed documents via hybrid retrieval (`vector` + `FTS` + `RRF`), Markdown/GFM/KaTeX math rendering, copy actions, collapsible verbatim citations with `Open in Knowledge` links, and explicit `Insufficient evidence` banners.
 - **Settings (`/settings`):** Sectioned navigation (`General`, `Members`, `Profile`, `Appearance`) showing only real backend-supported settings and role-gated actions (`owner` / `admin` / `member`).

@@ -207,6 +207,8 @@ export function DocumentUploadCard({
         )}
       >
         <input
+          id={`${uid}-file`}
+          name="document-file"
           ref={fileInputRef}
           type="file"
           accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"

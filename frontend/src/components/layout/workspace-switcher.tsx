@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
@@ -8,6 +9,10 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import {
+  buildFilterQueryString,
+  loadSavedIssueFilters,
+} from "@/components/issues/issue-filter-storage";
 import { getMonogram } from "@/components/layout/navigation-config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +49,9 @@ const createOrgSchema = z.object({
 type CreateOrgFormValues = z.infer<typeof createOrgSchema>;
 
 export function WorkspaceSwitcher() {
+  const uid = useId();
+  const router = useRouter();
+  const pathname = usePathname();
   const queryClient = useQueryClient();
   const { token, user, activeOrgId, setActiveOrgId } = useAuthStore();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -126,6 +134,20 @@ export function WorkspaceSwitcher() {
                   key={org.id}
                   onClick={() => {
                     if (org.id !== activeOrg?.id) {
+                      if (pathname === "/issues" || pathname === "/issues/my") {
+                        const saved = loadSavedIssueFilters(org.id);
+                        const qs = saved
+                          ? buildFilterQueryString(saved, {
+                              includeAssignee: pathname === "/issues",
+                            })
+                          : "";
+                        const nextUrl = qs ? `${pathname}?${qs}` : pathname;
+                        if (typeof window !== "undefined") {
+                          window.history.replaceState(null, "", nextUrl);
+                        } else {
+                          router.replace(nextUrl, { scroll: false });
+                        }
+                      }
                       setActiveOrgId(org.id);
                       toast.success(`Switched to ${org.name}`);
                     }
@@ -177,14 +199,14 @@ export function WorkspaceSwitcher() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="workspace-name">Workspace name</Label>
+              <Label htmlFor={`${uid}-workspace-name`}>Workspace name</Label>
               <Input
-                id="workspace-name"
+                id={`${uid}-workspace-name`}
                 placeholder="e.g. Platform Engineering"
                 {...register("name")}
               />
               {errors.name ? (
-                <p className="text-xs text-destructive">
+                <p className="text-xs text-priority-urgent">
                   {errors.name.message}
                 </p>
               ) : null}

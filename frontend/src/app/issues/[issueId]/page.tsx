@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/state-blocks";
 import { Textarea } from "@/components/ui/textarea";
+import { MarkdownContent } from "@/features/ai-assistant/components/markdown-content";
 import { ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
 import { queryKeys } from "@/lib/query-keys";
@@ -325,8 +326,8 @@ function IssueDetailContent() {
                       {issue.title}
                     </h1>
                     {issue.description ? (
-                      <div className="max-w-3xl whitespace-pre-wrap text-[14px] leading-relaxed text-foreground/90">
-                        {issue.description}
+                      <div className="max-w-3xl text-foreground/90">
+                        <MarkdownContent content={issue.description} />
                       </div>
                     ) : (
                       <button

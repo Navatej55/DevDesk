@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +16,10 @@ import {
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import {
+  buildFilterQueryString,
+  loadSavedIssueFilters,
+} from "@/components/issues/issue-filter-storage";
 import { NAV_GROUPS } from "@/components/layout/navigation-config";
 import { projectsApi } from "@/lib/api/projects";
 import { queryKeys } from "@/lib/query-keys";
@@ -74,6 +78,7 @@ export function CommandPalette({
   onCreateProject,
   anchorRef,
 }: CommandPaletteProps) {
+  const uid = useId();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { token, user, activeOrgId, setActiveOrgId } = useAuthStore();
@@ -179,6 +184,16 @@ export function CommandPalette({
           icon: nav.icon,
           onSelect: () => {
             onOpenChange(false);
+            if (targetHref === "/issues" || targetHref === "/issues/my") {
+              const saved = loadSavedIssueFilters(orgId);
+              const qs = saved
+                ? buildFilterQueryString(saved, {
+                    includeAssignee: targetHref === "/issues",
+                  })
+                : "";
+              router.push(qs ? `${targetHref}?${qs}` : targetHref);
+              return;
+            }
             router.push(targetHref);
           },
         });
@@ -267,6 +282,19 @@ export function CommandPalette({
         keywords: ["org", "organization", "workspace", org.name, org.slug],
         icon: ArrowLeftRight,
         onSelect: () => {
+          if (typeof window !== "undefined") {
+            const currentPath = window.location.pathname;
+            if (currentPath === "/issues" || currentPath === "/issues/my") {
+              const saved = loadSavedIssueFilters(org.id);
+              const qs = saved
+                ? buildFilterQueryString(saved, {
+                    includeAssignee: currentPath === "/issues",
+                  })
+                : "";
+              const nextUrl = qs ? `${currentPath}?${qs}` : currentPath;
+              window.history.replaceState(null, "", nextUrl);
+            }
+          }
           setActiveOrgId(org.id);
           toast.success(`Switched to ${org.name}`);
           onOpenChange(false);
@@ -385,6 +413,8 @@ export function CommandPalette({
               aria-hidden="true"
             />
             <input
+              id={`${uid}-command-search`}
+              name="command-search"
               ref={inputRef}
               type="text"
               role="combobox"

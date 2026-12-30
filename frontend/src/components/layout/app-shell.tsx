@@ -8,6 +8,10 @@ import { toast } from "sonner";
 
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { DevDeskLogo } from "@/components/brand/devdesk-logo";
+import {
+  buildFilterQueryString,
+  loadSavedIssueFilters,
+} from "@/components/issues/issue-filter-storage";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { HealthStatusPopover } from "@/components/layout/health-status-popover";
@@ -57,7 +61,10 @@ function SidebarContent({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { token, user, clearSession } = useAuthStore();
+  const { token, user, activeOrgId, clearSession } = useAuthStore();
+  const activeOrg =
+    user?.organizations.find((o) => o.id === activeOrgId) ??
+    user?.organizations[0];
 
   const handleSignOut = async () => {
     try {
@@ -144,7 +151,29 @@ function SidebarContent({
                       key={item.label}
                       href={item.href}
                       aria-current={isActive ? "page" : undefined}
-                      onClick={onNavigate}
+                      onClick={(event) => {
+                        onNavigate?.();
+                        if (
+                          (item.href === "/issues" ||
+                            item.href === "/issues/my") &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey &&
+                          !event.altKey &&
+                          event.button === 0
+                        ) {
+                          const saved = loadSavedIssueFilters(activeOrg?.id);
+                          const qs = saved
+                            ? buildFilterQueryString(saved, {
+                                includeAssignee: item.href === "/issues",
+                              })
+                            : "";
+                          if (qs) {
+                            event.preventDefault();
+                            router.push(`${item.href}?${qs}`);
+                          }
+                        }
+                      }}
                       className={cn(
                         "group relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition-[color,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring/45 focus-visible:outline-none",
                         isActive

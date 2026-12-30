@@ -175,6 +175,25 @@ function ProjectDetailContent() {
     enabled: Boolean(token && orgId && projectQuery.data),
   });
 
+  // Recover cleanly if a stale List offset points past the last available page.
+  useEffect(() => {
+    if (
+      viewMode === "list" &&
+      issuesQuery.isSuccess &&
+      offset > 0 &&
+      issuesQuery.data.items.length === 0 &&
+      issuesQuery.data.total > 0
+    ) {
+      updateUrlParams({ offset: undefined });
+    }
+  }, [
+    viewMode,
+    issuesQuery.isSuccess,
+    issuesQuery.data,
+    offset,
+    updateUrlParams,
+  ]);
+
   const statusMutation = useMutation({
     mutationKey: ["issue-status", orgId],
     mutationFn: ({

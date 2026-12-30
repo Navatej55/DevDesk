@@ -66,10 +66,10 @@ export function PendingInvitations() {
   const isMutating = acceptMutation.isPending || declineMutation.isPending;
 
   return (
-    <Card className="border-primary/30 bg-primary/5">
+    <Card className="border-brand-border bg-brand-soft/60">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <Mail className="h-3.5 w-3.5 text-primary" />
+          <Mail className="h-3.5 w-3.5 text-brand" />
           <span>
             Pending Workspace Invitation{invitations.length > 1 ? "s" : ""}
           </span>

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +22,12 @@ import { toast } from "sonner";
 
 import { EmptyWorkspaceGate } from "@/components/dashboard/empty-workspace-gate";
 import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
+import {
+  buildFilterQueryString,
+  loadSavedIssueFilters,
+  saveIssueFilters,
+  type PersistedIssueFilters,
+} from "@/components/issues/issue-filter-storage";
 import { InlineStatusSelect } from "@/components/issues/inline-status-select";
 import { formatShortDate } from "@/components/issues/issue-constants";
 import { IssueFiltersBar } from "@/components/issues/issue-filters-bar";
@@ -46,12 +59,17 @@ import type {
 
 const PAGE_SIZE = 20;
 
+function subscribeNoop() {
+  return () => {};
+}
+
 interface WorkspaceIssuesViewProps {
   mode: "all" | "my";
 }
 
 export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   const isMyIssues = mode === "my";
+  const expectedPath = isMyIssues ? "/issues/my" : "/issues";
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -62,27 +80,7 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   const activeOrg =
     organizations.find((org) => org.id === activeOrgId) ?? organizations[0];
   const orgId = activeOrg?.id;
-
-  // Clear workspace-specific URL parameters when switching organizations so stale
-  // project_id / assignee_id values from a previous tenant are never queried in the new one.
-  const prevOrgIdRef = useRef<string | undefined>(orgId);
-  useEffect(() => {
-    if (prevOrgIdRef.current && orgId && prevOrgIdRef.current !== orgId) {
-      const next = new URLSearchParams(searchParams.toString());
-      let changed = false;
-      for (const param of ["project_id", "assignee_id", "offset"]) {
-        if (next.has(param)) {
-          next.delete(param);
-          changed = true;
-        }
-      }
-      if (changed) {
-        const qs = next.toString();
-        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-      }
-    }
-    prevOrgIdRef.current = orgId;
-  }, [orgId, pathname, router, searchParams]);
+  const isRouteActive = pathname === expectedPath;
 
   const sortBy = (searchParams.get("sort_by") as IssueSortField) || "created_at";
   const sortOrder: SortOrder =
@@ -106,9 +104,52 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
     [isMyIssues, searchParams],
   );
 
-  const [searchDraft, setSearchDraft] = useState<string | null>(null);
+  const [draftState, setDraftState] = useState<{
+    key: string;
+    value: string;
+  } | null>(null);
+  const activeKey = `${orgId ?? ""}:${expectedPath}`;
+  const searchDraft =
+    draftState && draftState.key === activeKey ? draftState.value : null;
   const searchInput = searchDraft ?? urlFilters.q ?? "";
   const [createOpen, setCreateOpen] = useState(false);
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+
+  const buildMergedSaved = useCallback(
+    (overrides: Partial<PersistedIssueFilters>): PersistedIssueFilters => {
+      const existing = loadSavedIssueFilters(orgId);
+      const baseAssignee = isMyIssues
+        ? existing?.assignee_id
+        : searchParams.get("assignee_id") || undefined;
+      return {
+        project_id: urlFilters.project_id,
+        status: urlFilters.status,
+        priority: urlFilters.priority,
+        type: urlFilters.type,
+        assignee_id: baseAssignee,
+        q: urlFilters.q,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        ...overrides,
+      };
+    },
+    [
+      isMyIssues,
+      orgId,
+      searchParams,
+      sortBy,
+      sortOrder,
+      urlFilters.priority,
+      urlFilters.project_id,
+      urlFilters.q,
+      urlFilters.status,
+      urlFilters.type,
+    ],
+  );
 
   const updateUrlParams = useCallback(
     (updates: Record<string, string | undefined>) => {
@@ -126,17 +167,129 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
     [pathname, router, searchParams],
   );
 
+  // Restore saved filters per workspace when arriving on a bare /issues or /issues/my
+  // URL (including when React <Activity> / Next.js Cache Components reveals a kept-alive
+  // route without remounting it). Reset cleanly on org switch.
+  const prevOrgIdRef = useRef<string | undefined>(orgId);
+
+  const currentQs = searchParams.toString();
+  const orgUrlMismatch =
+    isClient &&
+    isRouteActive &&
+    window.location.pathname === expectedPath &&
+    window.location.search.replace(/^\?/, "") !== currentQs;
+  const savedForCurrentOrg =
+    isClient && orgId && isRouteActive ? loadSavedIssueFilters(orgId) : null;
+  const expectedRestoredQs =
+    savedForCurrentOrg !== null
+      ? buildFilterQueryString(savedForCurrentOrg, {
+          includeAssignee: !isMyIssues,
+        })
+      : "";
+  const needsRestoreFromStorage =
+    Boolean(isClient && orgId && isRouteActive) &&
+    currentQs.length === 0 &&
+    expectedRestoredQs.length > 0;
+
   useEffect(() => {
-    if (searchDraft === null) return;
+    if (!orgId) {
+      prevOrgIdRef.current = orgId;
+      return;
+    }
+
+    if (!isRouteActive) {
+      prevOrgIdRef.current = orgId;
+      return;
+    }
+
+    const orgChanged =
+      prevOrgIdRef.current !== undefined && prevOrgIdRef.current !== orgId;
+    prevOrgIdRef.current = orgId;
+
+    if (orgChanged) {
+      const savedForNewOrg = loadSavedIssueFilters(orgId);
+      const nextQs = savedForNewOrg
+        ? buildFilterQueryString(savedForNewOrg, {
+            includeAssignee: !isMyIssues,
+          })
+        : "";
+      const liveQs =
+        typeof window !== "undefined"
+          ? window.location.search.replace(/^\?/, "")
+          : currentQs;
+      if (liveQs !== nextQs) {
+        router.replace(nextQs ? `${expectedPath}?${nextQs}` : expectedPath, {
+          scroll: false,
+        });
+      }
+      return;
+    }
+
+    if (currentQs.length === 0) {
+      const saved = loadSavedIssueFilters(orgId);
+      if (!saved) return;
+      const restoredQs = buildFilterQueryString(saved, {
+        includeAssignee: !isMyIssues,
+      });
+      if (restoredQs) {
+        router.replace(`${expectedPath}?${restoredQs}`, { scroll: false });
+      }
+      return;
+    }
+
+    // URL carries explicit parameters — keep sessionStorage synchronized.
+    const existing = loadSavedIssueFilters(orgId);
+    saveIssueFilters(orgId, {
+      project_id: urlFilters.project_id,
+      status: urlFilters.status,
+      priority: urlFilters.priority,
+      type: urlFilters.type,
+      assignee_id: isMyIssues
+        ? existing?.assignee_id
+        : searchParams.get("assignee_id") || undefined,
+      q: urlFilters.q,
+      sort_by: sortBy,
+      sort_order: sortOrder,
+    });
+  }, [
+    currentQs,
+    expectedPath,
+    isMyIssues,
+    isRouteActive,
+    orgId,
+    router,
+    searchParams,
+    sortBy,
+    sortOrder,
+    urlFilters.priority,
+    urlFilters.project_id,
+    urlFilters.q,
+    urlFilters.status,
+    urlFilters.type,
+  ]);
+
+  useEffect(() => {
+    if (searchDraft === null || !isRouteActive) return;
     const trimmed = searchDraft.trim() || undefined;
+    // Persist draft immediately so switching All Issues <-> My Issues within 250ms keeps it.
+    if (orgId) {
+      saveIssueFilters(orgId, buildMergedSaved({ q: trimmed }));
+    }
     const timer = setTimeout(() => {
-      setSearchDraft(null);
+      setDraftState(null);
       if (trimmed !== urlFilters.q) {
         updateUrlParams({ q: trimmed, offset: undefined });
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchDraft, urlFilters.q, updateUrlParams]);
+  }, [
+    buildMergedSaved,
+    isRouteActive,
+    orgId,
+    searchDraft,
+    updateUrlParams,
+    urlFilters.q,
+  ]);
 
   const projectsQuery = useQuery({
     queryKey: queryKeys.projects.all(orgId),
@@ -170,7 +323,9 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   const issuesQuery = useQuery({
     queryKey: queryKeys.issues.list(orgId, queryFilters),
     queryFn: () => issuesApi.list(token!, orgId!, queryFilters),
-    enabled: Boolean(token && orgId),
+    enabled: Boolean(
+      token && orgId && isRouteActive && !needsRestoreFromStorage && !orgUrlMismatch,
+    ),
   });
 
   const statusMutation = useMutation({
@@ -231,6 +386,25 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
     },
   });
 
+  const issues = useMemo(
+    () => issuesQuery.data?.items ?? [],
+    [issuesQuery.data?.items],
+  );
+  const total = issuesQuery.data?.total ?? 0;
+
+  // Recover automatically if a stale URL offset points past the last valid page.
+  useEffect(() => {
+    if (
+      isRouteActive &&
+      issuesQuery.isSuccess &&
+      offset > 0 &&
+      issues.length === 0 &&
+      total > 0
+    ) {
+      updateUrlParams({ offset: undefined });
+    }
+  }, [isRouteActive, issuesQuery.isSuccess, issues.length, offset, total, updateUrlParams]);
+
   if (user && organizations.length === 0) {
     return (
       <AppShell breadcrumb="Get Started">
@@ -253,9 +427,22 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
   );
 
   const handleFiltersChange = (next: IssueFilterParams) => {
-    if (next.q !== searchInput) {
-      setSearchDraft(next.q ?? "");
+    const nextQ = next.q !== undefined ? next.q : undefined;
+    if (nextQ !== searchInput) {
+      setDraftState({ key: activeKey, value: nextQ ?? "" });
     }
+    const existing = loadSavedIssueFilters(orgId);
+    const savedAssignee = isMyIssues ? existing?.assignee_id : next.assignee_id;
+    saveIssueFilters(orgId, {
+      project_id: next.project_id,
+      status: next.status,
+      priority: next.priority,
+      type: next.type,
+      assignee_id: savedAssignee,
+      q: nextQ?.trim() || undefined,
+      sort_by: sortBy,
+      sort_order: sortOrder,
+    });
     updateUrlParams({
       project_id: next.project_id,
       status: next.status,
@@ -263,16 +450,20 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
       type: next.type,
       assignee_id: isMyIssues ? undefined : next.assignee_id,
       offset: undefined,
-      ...(next.q === undefined ? { q: undefined } : {}),
+      ...(nextQ === undefined ? { q: undefined } : {}),
     });
-    if (next.q === undefined) {
-      setSearchDraft(null);
+    if (nextQ === undefined) {
+      setDraftState(null);
     }
   };
 
   const handleSortChange = (field: IssueSortField) => {
     const nextOrder: SortOrder =
       sortBy === field && sortOrder === "desc" ? "asc" : "desc";
+    saveIssueFilters(
+      orgId,
+      buildMergedSaved({ sort_by: field, sort_order: nextOrder }),
+    );
     updateUrlParams({
       sort_by: field,
       sort_order: nextOrder,
@@ -288,9 +479,6 @@ export function WorkspaceIssuesView({ mode }: WorkspaceIssuesViewProps) {
       <ArrowDown className="ml-1 inline h-3 w-3 text-brand" />
     );
   };
-
-  const issues = issuesQuery.data?.items ?? [];
-  const total = issuesQuery.data?.total ?? 0;
 
   const handleStatusChange = (issue: Issue, nextStatus: IssueStatus) => {
     if (!token || !orgId) return;

@@ -8,6 +8,7 @@ import { CreateIssueDialog } from "@/components/issues/create-issue-dialog";
 import { IssueFiltersBar } from "@/components/issues/issue-filters-bar";
 import { IssuePropertiesPanel } from "@/components/issues/issue-properties-panel";
 import { KanbanBoard } from "@/components/projects/kanban-board";
+import { MarkdownContent } from "@/features/ai-assistant/components/markdown-content";
 import { documentsApi } from "@/features/knowledge/api/documents";
 import { api, ApiRequestError } from "@/lib/api-client";
 import { issuesApi } from "@/lib/api/issues";
@@ -373,5 +374,29 @@ describe("Stages 3 & 4 redesigned workflows", () => {
 
     // Legacy large dashboard SystemStatus card is removed (lives in top-bar HealthStatusPopover)
     expect(screen.queryByText("System Status")).not.toBeInTheDocument();
+  });
+
+  it("renders issue description Markdown safely with inline code, bold text, lists, and sanitized links", () => {
+    const md = [
+      "Document stays in `failed` state after retry.",
+      "",
+      "**Acceptance criteria:**",
+      "- Preserve error details",
+      "- See [Docs](https://example.com/docs)",
+      "- Block [Evil](javascript:alert(1))",
+    ].join("\n");
+
+    const { container } = render(<MarkdownContent content={md} />);
+
+    expect(screen.getByText("failed").tagName).toBe("CODE");
+    expect(screen.getByText("Acceptance criteria:").tagName).toBe("STRONG");
+    expect(screen.getByText("Preserve error details").tagName).toBe("LI");
+
+    const safeLink = screen.getByRole("link", { name: "Docs" });
+    expect(safeLink).toHaveAttribute("href", "https://example.com/docs");
+    expect(safeLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    expect(screen.queryByRole("link", { name: "Evil" })).not.toBeInTheDocument();
+    expect(container.querySelector("a[href^='javascript:']")).toBeNull();
   });
 });

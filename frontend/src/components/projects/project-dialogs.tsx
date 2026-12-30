@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -74,6 +74,24 @@ export function ProjectFormDialog({
   onOpenChange,
   project,
 }: ProjectFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? (
+        <ProjectFormDialogBody
+          key={project?.id ?? "create"}
+          onOpenChange={onOpenChange}
+          project={project}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function ProjectFormDialogBody({
+  onOpenChange,
+  project,
+}: Omit<ProjectFormDialogProps, "open">) {
+  const uid = useId();
   const isEditing = Boolean(project);
   const queryClient = useQueryClient();
   const { token, user, activeOrgId } = useAuthStore();
@@ -87,20 +105,11 @@ export function ProjectFormDialog({
 
   const editForm = useForm<EditProjectValues>({
     resolver: zodResolver(editProjectSchema),
-    defaultValues: { name: "", description: "" },
+    defaultValues: {
+      name: project?.name ?? "",
+      description: project?.description ?? "",
+    },
   });
-
-  useEffect(() => {
-    if (!open) return;
-    if (project) {
-      editForm.reset({
-        name: project.name,
-        description: project.description ?? "",
-      });
-    } else {
-      createForm.reset({ name: "", key: "", description: "" });
-    }
-  }, [open, project, createForm, editForm]);
 
   const createMutation = useMutation({
     mutationFn: (values: CreateProjectValues) =>
@@ -137,9 +146,6 @@ export function ProjectFormDialog({
           queryKey: queryKeys.projects.all(orgId),
         }),
         queryClient.invalidateQueries({
-          queryKey: queryKeys.projects.detail(orgId, updated.id),
-        }),
-        queryClient.invalidateQueries({
           queryKey: queryKeys.issues.root(orgId),
         }),
       ]);
@@ -163,7 +169,6 @@ export function ProjectFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -179,7 +184,7 @@ export function ProjectFormDialog({
         {serverError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+            className="flex items-start gap-2 rounded-md border border-priority-urgent-border bg-priority-urgent-soft p-3 text-xs text-priority-urgent"
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{serverError}</span>
@@ -196,9 +201,9 @@ export function ProjectFormDialog({
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="edit-project-key">Project key</Label>
+              <Label htmlFor={`${uid}-edit-project-key`}>Project key</Label>
               <Input
-                id="edit-project-key"
+                id={`${uid}-edit-project-key`}
                 value={project?.key ?? ""}
                 disabled
                 readOnly
@@ -210,9 +215,9 @@ export function ProjectFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="edit-project-name">Project name</Label>
+              <Label htmlFor={`${uid}-edit-project-name`}>Project name</Label>
               <Input
-                id="edit-project-name"
+                id={`${uid}-edit-project-name`}
                 disabled={isPending}
                 {...editForm.register("name")}
               />
@@ -224,9 +229,9 @@ export function ProjectFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="edit-project-description">Description</Label>
+              <Label htmlFor={`${uid}-edit-project-description`}>Description</Label>
               <Textarea
-                id="edit-project-description"
+                id={`${uid}-edit-project-description`}
                 rows={3}
                 disabled={isPending}
                 placeholder="Optional summary of scope or ownership..."
@@ -244,7 +249,7 @@ export function ProjectFormDialog({
                 type="button"
                 variant="outline"
                 disabled={isPending}
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
               >
                 Cancel
               </Button>
@@ -270,9 +275,9 @@ export function ProjectFormDialog({
             noValidate
           >
             <div className="space-y-1.5">
-              <Label htmlFor="create-project-name">Project name</Label>
+              <Label htmlFor={`${uid}-create-project-name`}>Project name</Label>
               <Input
-                id="create-project-name"
+                id={`${uid}-create-project-name`}
                 placeholder="e.g. Core Platform"
                 disabled={isPending}
                 {...createForm.register("name")}
@@ -285,9 +290,9 @@ export function ProjectFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="create-project-key">Project key</Label>
+              <Label htmlFor={`${uid}-create-project-key`}>Project key</Label>
               <Input
-                id="create-project-key"
+                id={`${uid}-create-project-key`}
                 placeholder="e.g. DEV"
                 maxLength={16}
                 disabled={isPending}
@@ -309,9 +314,9 @@ export function ProjectFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="create-project-description">Description</Label>
+              <Label htmlFor={`${uid}-create-project-description`}>Description</Label>
               <Textarea
-                id="create-project-description"
+                id={`${uid}-create-project-description`}
                 rows={3}
                 disabled={isPending}
                 placeholder="Optional project overview..."
@@ -329,7 +334,7 @@ export function ProjectFormDialog({
                 type="button"
                 variant="outline"
                 disabled={isPending}
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
               >
                 Cancel
               </Button>
@@ -347,7 +352,6 @@ export function ProjectFormDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
   );
 }
 
@@ -409,7 +413,7 @@ export function DeleteProjectDialog({
         {serverError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+            className="flex items-start gap-2 rounded-md border border-priority-urgent-border bg-priority-urgent-soft p-3 text-xs text-priority-urgent"
           >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{serverError}</span>

@@ -267,6 +267,64 @@ describe("Batch 2: Settings, Auth, Invite, and AppSelect monograms", () => {
     ).toBeInTheDocument();
   });
 
+  it("toggles password visibility on Login, Register, and Invitation Acceptance", async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({
+      token: null,
+      user: null,
+      hasHydrated: true,
+      sessionChecked: true,
+    });
+
+    const { unmount: unmountLogin } = render(
+      <QueryClientProvider client={makeClient()}>
+        <LoginPage />
+      </QueryClientProvider>,
+    );
+    const loginPw = screen.getByLabelText("Password");
+    expect(loginPw).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(loginPw).toHaveAttribute("type", "text");
+    expect(
+      screen.getByRole("button", { name: "Hide password" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(loginPw).toHaveAttribute("type", "password");
+    unmountLogin();
+
+    const { unmount: unmountRegister } = render(
+      <QueryClientProvider client={makeClient()}>
+        <RegisterPage />
+      </QueryClientProvider>,
+    );
+    const regPw = screen.getByLabelText("Password");
+    expect(regPw).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(regPw).toHaveAttribute("type", "text");
+    unmountRegister();
+
+    vi.spyOn(api, "previewInvitation").mockResolvedValueOnce({
+      organization_name: "Acme Ops",
+      organization_slug: "acme-ops",
+      email: "newbie@devdesk.local",
+      role: "member",
+      status: "pending",
+      is_expired: false,
+      expires_at: "2026-12-30T00:00:00Z",
+      user_exists: false,
+    });
+
+    render(
+      <QueryClientProvider client={makeClient()}>
+        <InvitePage />
+      </QueryClientProvider>,
+    );
+    const invitePw = await screen.findByLabelText("Create password");
+    expect(invitePw).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(invitePw).toHaveAttribute("type", "text");
+  });
+
   it("renders avatarText monograms in AppSelect trigger and options", async () => {
     const user = userEvent.setup();
     render(

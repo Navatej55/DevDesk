@@ -202,9 +202,6 @@ export function IssuePropertiesPanel({
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: queryKeys.issues.detail(orgId, issue.id),
-        }),
-        queryClient.invalidateQueries({
           queryKey: queryKeys.issues.root(orgId),
         }),
         queryClient.invalidateQueries({

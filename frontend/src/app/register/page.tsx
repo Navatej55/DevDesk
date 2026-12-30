@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   api,
   ApiRequestError,
@@ -192,9 +193,8 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor={`${uid}-password`}>Password</Label>
-              <Input
+              <PasswordInput
                 id={`${uid}-password`}
-                type="password"
                 autoComplete="new-password"
                 placeholder="Minimum 8 characters"
                 className="h-9"
